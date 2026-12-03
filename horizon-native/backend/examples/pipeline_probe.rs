@@ -4,6 +4,7 @@
 use std::{error::Error, path::Path};
 
 use ash::{Entry, Instance, khr, vk};
+use caustica_horizon_vulkan::accel::{AddressBuffer, PendingBuild};
 use caustica_horizon_vulkan::pipeline::RayPipeline;
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -116,16 +117,108 @@ fn probe(instance: &Instance, shaders: &Path) -> Result<(), Box<dyn Error>> {
             .push_next(&mut positions)
             .push_next(&mut query);
         let device = unsafe { instance.create_device(physical, &info, None)? };
-        let result =
-            unsafe { RayPipeline::new(instance, physical, &device, shaders, 512, false, false) }
-                .map(drop);
+        let result = (|| -> Result<(), Box<dyn Error>> {
+            let _pipeline = unsafe {
+                RayPipeline::new(instance, physical, &device, shaders, 512, false, false)
+            }?;
+            build_probe_scene(instance, physical, &device, queue_family as u32)
+        })();
         unsafe { device.destroy_device(None) };
         result?;
         let name = properties.device_name_as_c_str()?.to_string_lossy();
         println!(
-            "Created Caustica's original Vulkan ray pipeline and shader binding table on {name}."
+            "Created Caustica's original Vulkan ray pipeline and built terrain BLAS and TLAS on {name}."
         );
         return Ok(());
     }
     Err("no adapter offers the feature set required by the original Caustica pipeline".into())
+}
+
+fn build_probe_scene(
+    instance: &Instance,
+    physical: vk::PhysicalDevice,
+    device: &ash::Device,
+    queue_family: u32,
+) -> Result<(), Box<dyn Error>> {
+    let info = vk::CommandPoolCreateInfo::default().queue_family_index(queue_family);
+    let pool = unsafe { device.create_command_pool(&info, None) }?;
+    let result = (|| -> Result<(), Box<dyn Error>> {
+        let info = vk::CommandBufferAllocateInfo::default()
+            .command_pool(pool)
+            .command_buffer_count(1);
+        let command = unsafe { device.allocate_command_buffers(&info) }?[0];
+        let memory = unsafe { instance.get_physical_device_memory_properties(physical) };
+        let upload = |bytes: &[u8]| {
+            let usage = vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
+            let mut buffer = unsafe {
+                AddressBuffer::new(
+                    device,
+                    &memory,
+                    bytes.len() as u64,
+                    usage,
+                    vk::MemoryPropertyFlags::HOST_VISIBLE,
+                )
+            }?;
+            unsafe { buffer.upload(0, bytes) }?;
+            Ok::<_, caustica_horizon_vulkan::pipeline::Error>(buffer)
+        };
+        let vertices: Vec<u8> = [-1.0f32, -1.0, -2.0, 1.0, -1.0, -2.0, 0.0, 1.0, -2.0]
+            .into_iter()
+            .flat_map(f32::to_ne_bytes)
+            .collect();
+        let indices: Vec<u8> = [0u32, 1, 2]
+            .into_iter()
+            .flat_map(u32::to_ne_bytes)
+            .collect();
+        let vertices = upload(&vertices)?;
+        let indices = upload(&indices)?;
+        let builds = unsafe { PendingBuild::new(instance, physical, device) }?;
+        unsafe {
+            device.begin_command_buffer(
+                command,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )
+        }?;
+        let (blas, _blas_scratch) =
+            unsafe { builds.terrain(command, vertices.address, indices.address, 3, [1, 0, 0, 0]) }?;
+        let transform = [
+            1.0f32, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
+        ];
+        let instances: Vec<u8> = transform
+            .into_iter()
+            .flat_map(f32::to_ne_bytes)
+            .chain((0xf7u32 << 24).to_ne_bytes())
+            .chain(0u32.to_ne_bytes())
+            .chain(blas.address.to_ne_bytes())
+            .collect();
+        let instances = upload(&instances)?;
+        let stages = vk::PipelineStageFlags::ACCELERATION_STRUCTURE_BUILD_KHR;
+        let dependency = vk::MemoryBarrier::default()
+            .src_access_mask(vk::AccessFlags::ACCELERATION_STRUCTURE_WRITE_KHR)
+            .dst_access_mask(vk::AccessFlags::ACCELERATION_STRUCTURE_READ_KHR);
+        unsafe {
+            device.cmd_pipeline_barrier(
+                command,
+                stages,
+                stages,
+                vk::DependencyFlags::empty(),
+                &[dependency],
+                &[],
+                &[],
+            )
+        };
+        let (_tlas, _tlas_scratch) = unsafe { builds.top_level(command, instances.address, 1) }?;
+        unsafe { device.end_command_buffer(command) }?;
+        let queue = unsafe { device.get_device_queue(queue_family, 0) };
+        let commands = [command];
+        let submit = vk::SubmitInfo::default().command_buffers(&commands);
+        unsafe {
+            device.queue_submit(queue, &[submit], vk::Fence::null())?;
+            device.queue_wait_idle(queue)?;
+        }
+        Ok(())
+    })();
+    unsafe { device.destroy_command_pool(pool, None) };
+    result
 }

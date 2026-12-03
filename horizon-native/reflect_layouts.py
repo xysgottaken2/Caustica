@@ -16,8 +16,21 @@ SCALARS = {
 }
 
 
-def uniform_layout(shader_type):
-    return next(entry for entry in shader_type["sizes"] if entry["kind"] == "uniform")
+def alignment(ty):
+    # Slang before 2026.18 reports member byte offsets and array strides, but
+    # omits type alignment. Its probe requests std430 and column-major matrices.
+    kind = ty["kind"]
+    if kind == "scalar":
+        return SCALARS[ty["scalarType"]][1]
+    if kind == "vector":
+        return alignment(ty["elementType"]) * (4 if ty["elementCount"] == 3 else ty["elementCount"])
+    if kind == "matrix":
+        return alignment(ty["elementType"]) * (4 if ty["rowCount"] == 3 else ty["rowCount"])
+    if kind == "array":
+        return alignment(ty["elementType"])
+    if kind == "struct":
+        return max(alignment(field["type"]) for field in ty["fields"])
+    raise ValueError(f"unsupported Slang type {ty}")
 
 
 def rust_name(name):
@@ -28,7 +41,7 @@ def generate(reflection):
     parameters = {param["name"]: param["type"] for param in reflection["parameters"]}
     records = {}
 
-    def rust_type(ty):
+    def rust_type(ty, width=None):
         kind = ty["kind"]
         if kind == "scalar":
             return SCALARS[ty["scalarType"]]
@@ -41,26 +54,30 @@ def generate(reflection):
                 raise ValueError(f"unsupported matrix layout {ty}")
             return "[[f32; 4]; 4]", 64
         if kind == "array":
-            base, size = rust_type(ty["elementType"])
+            base, size = rust_type(ty["elementType"], ty["uniformStride"])
             count = ty["elementCount"]
             if size != ty["uniformStride"]:
                 raise ValueError(f"unsupported array stride {ty}")
             return f"[{base}; {count}]", count * size
         if kind == "struct":
-            layout = uniform_layout(ty)
-            emit(ty, layout["value"])
-            return ty["name"], layout["value"]
+            if width is None:
+                raise ValueError(f"missing reflected size for {ty['name']}")
+            emit(ty, width)
+            return ty["name"], width
         raise ValueError(f"unsupported Slang type {ty}")
 
     def emit(ty, size):
         name = ty["name"]
-        align = uniform_layout(ty)["alignment"]
+        align = alignment(ty)
+        reflected = next((entry for entry in ty.get("sizes", []) if entry["kind"] == "uniform"), None)
+        if reflected is not None and reflected["alignment"] != align:
+            raise ValueError(f"unexpected std430 alignment for {name}")
         fields = []
         cursor = 0
         for field in ty["fields"]:
             offset = field["binding"]["offset"]
             field_name = rust_name(field["name"])
-            field_type, width = rust_type(field["type"])
+            field_type, width = rust_type(field["type"], field["binding"]["size"])
             if offset < cursor or offset + width > size or width != field["binding"]["size"]:
                 raise ValueError(f"unsupported field placement {name}.{field_name}")
             if cursor < offset:

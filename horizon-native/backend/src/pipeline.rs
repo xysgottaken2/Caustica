@@ -7,6 +7,8 @@ use caustica_horizon_core::abi::{
     SBT_ENTITY_OFFSET, SBT_HIT_GROUP_COUNT, TERRAIN_BUCKETS, WorldPushConstants, sbt_layout,
 };
 
+use crate::accel::AddressBuffer;
+
 pub const FRAME_SLOTS: u32 = 6;
 pub const STORAGE_BINDINGS: [u32; 10] = [1, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const RAYGENS: u32 = 2;
@@ -72,8 +74,7 @@ pub struct RayPipeline<'a> {
     frames: Vec<vk::DescriptorSet>,
     bindless: vk::DescriptorSet,
     bindless_capacity: u32,
-    sbt: vk::Buffer,
-    sbt_memory: vk::DeviceMemory,
+    _sbt: Option<AddressBuffer>,
     sbt_address: vk::DeviceAddress,
     stride: vk::DeviceSize,
 }
@@ -137,8 +138,7 @@ impl<'a> RayPipeline<'a> {
             frames: Vec::new(),
             bindless: vk::DescriptorSet::null(),
             bindless_capacity,
-            sbt: vk::Buffer::null(),
-            sbt_memory: vk::DeviceMemory::null(),
+            _sbt: None,
             sbt_address: 0,
             stride: 0,
         };
@@ -353,84 +353,27 @@ impl<'a> RayPipeline<'a> {
                 handle * GROUP_COUNT as usize,
             )
         }?;
-        let info = vk::BufferCreateInfo::default()
-            .size(bytes + align - 1)
-            .usage(
-                vk::BufferUsageFlags::SHADER_BINDING_TABLE_KHR
-                    | vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS,
-            );
-        self.sbt = unsafe { self.device.create_buffer(&info, None) }?;
-        let requirements = unsafe { self.device.get_buffer_memory_requirements(self.sbt) };
         let memory = unsafe { instance.get_physical_device_memory_properties(physical) };
-        let visible = vk::MemoryPropertyFlags::HOST_VISIBLE;
-        let coherent = vk::MemoryPropertyFlags::HOST_COHERENT;
-        let index = (0..memory.memory_type_count)
-            .filter(|&i| {
-                requirements.memory_type_bits & (1 << i) != 0
-                    && memory.memory_types[i as usize]
-                        .property_flags
-                        .contains(visible)
-            })
-            .max_by_key(|&i| {
-                memory.memory_types[i as usize]
-                    .property_flags
-                    .contains(coherent)
-            })
-            .ok_or(Error::Unsupported(
-                "no host-visible memory for the shader binding table",
-            ))?;
-        let mut flags =
-            vk::MemoryAllocateFlagsInfo::default().flags(vk::MemoryAllocateFlags::DEVICE_ADDRESS);
-        let allocate = vk::MemoryAllocateInfo::default()
-            .allocation_size(requirements.size)
-            .memory_type_index(index)
-            .push_next(&mut flags);
-        self.sbt_memory = unsafe { self.device.allocate_memory(&allocate, None) }?;
-        unsafe { self.device.bind_buffer_memory(self.sbt, self.sbt_memory, 0) }?;
-        let address = unsafe {
-            self.device
-                .get_buffer_device_address(&vk::BufferDeviceAddressInfo::default().buffer(self.sbt))
-        };
-        if address == 0 {
-            return Err(Error::Unsupported(
-                "shader binding table has a null address",
-            ));
-        }
-        let offset = address.wrapping_neg() & (align - 1);
-        let mapped = unsafe {
-            self.device.map_memory(
-                self.sbt_memory,
-                0,
-                vk::WHOLE_SIZE,
-                vk::MemoryMapFlags::empty(),
+        let mut buffer = unsafe {
+            AddressBuffer::new(
+                self.device,
+                &memory,
+                bytes + align - 1,
+                vk::BufferUsageFlags::SHADER_BINDING_TABLE_KHR,
+                vk::MemoryPropertyFlags::HOST_VISIBLE,
             )
         }?;
-        let records = unsafe {
-            std::slice::from_raw_parts_mut(mapped.cast::<u8>().add(offset as usize), bytes as usize)
-        };
-        records.fill(0);
+        let offset = buffer.address.wrapping_neg() & (align - 1);
+        let mut records = vec![0u8; bytes as usize];
         for (record, raw) in records
             .chunks_exact_mut(stride as usize)
             .zip(handles.chunks_exact(handle))
         {
             record[..handle].copy_from_slice(raw);
         }
-        let flushed = if memory.memory_types[index as usize]
-            .property_flags
-            .contains(coherent)
-        {
-            Ok(())
-        } else {
-            unsafe {
-                self.device
-                    .flush_mapped_memory_ranges(&[vk::MappedMemoryRange::default()
-                        .memory(self.sbt_memory)
-                        .size(vk::WHOLE_SIZE)])
-            }
-        };
-        unsafe { self.device.unmap_memory(self.sbt_memory) };
-        flushed?;
-        self.sbt_address = address + offset;
+        unsafe { buffer.upload(offset as usize, &records) }?;
+        self.sbt_address = buffer.address + offset;
+        self._sbt = Some(buffer);
         self.stride = u64::from(stride);
         Ok(())
     }
@@ -575,8 +518,6 @@ impl Drop for RayPipeline<'_> {
                 .destroy_descriptor_set_layout(self.frame_layout, None);
             self.device
                 .destroy_descriptor_set_layout(self.bindless_layout, None);
-            self.device.destroy_buffer(self.sbt, None);
-            self.device.free_memory(self.sbt_memory, None);
         }
     }
 }
