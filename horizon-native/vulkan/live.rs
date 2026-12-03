@@ -17,6 +17,8 @@ use caustica_horizon_vulkan::{
 use wgpu::hal::api::Vulkan;
 
 pub use caustica_horizon_core::scene::{Mesh, MeshKey, RawVertex, far_origin, near_origin};
+pub use entities::EntityVertex;
+mod entities;
 mod material;
 mod present;
 mod upscale;
@@ -31,6 +33,7 @@ pub struct Frame {
     pub projection: [[f32; 4]; 4],
     pub fov: f32,
     pub camera: [f64; 3],
+    pub entities: Vec<EntityVertex>,
     pub size: [u32; 2],
     pub distance: f32,
     pub sky: [f32; 4],
@@ -80,6 +83,7 @@ pub struct LiveRenderer {
     display: Compute,
     atlas: material::Atlas,
     materials: AddressBuffer,
+    entity_material: u32,
     targets: Option<Targets>,
     upscaler: Option<upscale::Upscaler>,
     frame_time: std::time::Instant,
@@ -114,13 +118,19 @@ impl LiveRenderer {
             RayPipeline::new(&instance, physical, &raw, &shader_dir, 512, ser, omm, true)
         }?;
         let display = unsafe { Compute::new(&raw, &shader_dir, "display.comp.spv", 4, 32) }?;
-        let atlas = material::Atlas::new(device, queue, &raw, input)?;
+        let mut atlas = material::Atlas::new(device, queue, &raw, input)?;
         let entity_atlas = sampled(&atlas.celestial_view, atlas.sampler)?;
         unsafe { pipeline.write_texture(0, 0, &entity_atlas) };
         for (i, (_, view)) in atlas.pages.iter().enumerate() {
             let binding = sampled(view, atlas.sampler)?;
             unsafe { pipeline.write_texture(i as u32 + 1, 0, &binding) };
         }
+        let entity_material = u32::try_from(atlas.headers.len())?;
+        atlas.headers.push(MaterialHeader {
+            albedo_uv: [0., 0., 1., 1.],
+            params: [0.8, 0., 1.5, 0.],
+            ..Default::default()
+        });
         let materials = upload(
             &raw,
             &memory,
@@ -136,6 +146,7 @@ impl LiveRenderer {
             display,
             atlas,
             materials,
+            entity_material,
             targets: None,
             upscaler: None,
             frame_time: std::time::Instant::now(),
@@ -155,7 +166,7 @@ impl LiveRenderer {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         format: wgpu::TextureFormat,
-        frame: Frame,
+        mut frame: Frame,
         meshes: &Meshes,
     ) -> Result<bool> {
         if meshes.is_empty() || frame.size.contains(&0) {
@@ -194,6 +205,10 @@ impl LiveRenderer {
                             submission_index: Some(index),
                             timeout: None,
                         })?;
+                        eprintln!(
+                            "Caustica {mode} initialized at {}x{}",
+                            sdk.size[0], sdk.size[1]
+                        );
                         self.upscaler = Some(sdk);
                     }
                     Err(error) => eprintln!("Caustica {mode} startup failed: {error}"),
@@ -332,7 +347,7 @@ impl LiveRenderer {
                     }
                     let offset: [f32; 3] =
                         std::array::from_fn(|i| (entry.source.origin[i] - origin[i]) as f32);
-                    encode_instance(&mut instances, offset, index, entry.accel.address);
+                    encode_instance(&mut instances, offset, index, 0, entry.accel.address);
                     sections.push(entry.section);
                     if matches!(key, MeshKey::Near(..)) {
                         ready.push(entry.source.origin);
@@ -341,6 +356,34 @@ impl LiveRenderer {
                 if instances.is_empty() {
                     return Ok(None);
                 }
+                let entity = entities::build(
+                    &self.raw,
+                    &self.memory,
+                    &builder,
+                    command,
+                    &frame.entities,
+                    self.entity_material,
+                )?;
+                let entity_table = if let Some(entity) = &entity {
+                    let camera_offset = std::array::from_fn(|axis| {
+                        (frame.camera[axis] - origin[axis] as f64) as f32
+                    });
+                    encode_instance(
+                        &mut instances,
+                        camera_offset,
+                        0x80_0000,
+                        8,
+                        entity.blas.address,
+                    );
+                    Some(upload(
+                        &self.raw,
+                        &self.memory,
+                        bytes(std::slice::from_ref(&entity.geometry)),
+                        vk::BufferUsageFlags::STORAGE_BUFFER,
+                    )?)
+                } else {
+                    None
+                };
                 let instance_buffer = upload(
                     &self.raw,
                     &self.memory,
@@ -360,8 +403,11 @@ impl LiveRenderer {
                     as_write,
                     as_read,
                 );
-                let (tlas, scratch) =
-                    builder.top_level(command, instance_buffer.address, sections.len() as u32)?;
+                let (tlas, scratch) = builder.top_level(
+                    command,
+                    instance_buffer.address,
+                    u32::try_from(instances.len() / 64)?,
+                )?;
                 let table = upload(
                     &self.raw,
                     &self.memory,
@@ -389,6 +435,7 @@ impl LiveRenderer {
                 let push = WorldPushConstants {
                     world_push_addr: world.address,
                     table_addr: table.address,
+                    entity_table_addr: entity_table.as_ref().map_or(0, |table| table.address),
                     dh_ready_mask_addr: mask.as_ref().map_or(0, |mask| mask.address),
                     material_table_addr: self.materials.address,
                     path_queue_addr: targets.paths.address,
@@ -474,7 +521,8 @@ impl LiveRenderer {
                 );
                 temporary.extend([instance_buffer, scratch, table, world]);
                 temporary.extend(mask);
-                Ok(Some((tlas, temporary)))
+                temporary.extend(entity_table);
+                Ok(Some((tlas, temporary, entity)))
             })
         };
         let recorded = match recorded {
@@ -502,7 +550,24 @@ impl LiveRenderer {
             format,
             &targets.display_views_wgpu[0],
         );
+        if self.serial == 0 || std::env::var_os("CAUSTICA_TRACE_FRAMES").is_some() {
+            let lod = self
+                .residents
+                .keys()
+                .filter(|key| matches!(key, MeshKey::Far { .. }))
+                .count();
+            eprintln!(
+                "Caustica world frame {}: {} near sections, {} LOD tiles, {} entity vertices at {}x{}",
+                self.serial,
+                self.residents.len() - lod,
+                lod,
+                frame.entities.len(),
+                render_size[0],
+                render_size[1],
+            );
+        }
         self.serial = self.serial.wrapping_add(1);
+        frame.entities = Vec::new();
         self.previous = Some(frame);
         Ok(true)
     }
@@ -704,12 +769,12 @@ unsafe fn barrier(
     };
 }
 
-fn encode_instance(out: &mut Vec<u8>, translation: [f32; 3], index: u32, address: u64) {
+fn encode_instance(out: &mut Vec<u8>, translation: [f32; 3], index: u32, sbt: u32, address: u64) {
     let [x, y, z] = translation;
     let transform = [1.0f32, 0.0, 0.0, x, 0.0, 1.0, 0.0, y, 0.0, 0.0, 1.0, z];
     out.extend(transform.into_iter().flat_map(f32::to_le_bytes));
     out.extend(((0xf7u32 << 24) | index).to_le_bytes());
-    out.extend(0u32.to_le_bytes());
+    out.extend(sbt.to_le_bytes());
     out.extend(address.to_le_bytes());
 }
 

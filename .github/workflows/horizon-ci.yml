@@ -77,3 +77,53 @@ jobs:
       - name: Typecheck patched Horizon client
         run: cargo check --manifest-path horizon-staged/Cargo.toml -p horizon-client --no-default-features --locked
 
+  windows-client:
+    name: Build Windows Vulkan client
+    runs-on: windows-2025
+    needs: [shaders]
+    timeout-minutes: 55
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Checkout exact Horizon source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Akshar-Tamhankar/horizon
+          ref: d2721c2de919d181eaaef2fe58bdc02b9e436e7a
+          path: horizon-source
+      - name: Checkout exact mixin tool from community mirror
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: YKKULTRA/horizon-mixins
+          ref: 5a64af938ec86b00d53d16a408aabc0038fb3e57
+          path: mixin-tool
+      - name: Stage Vulkan and Horizon hooks
+        shell: bash
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+          cargo build --manifest-path mixin-tool/Cargo.toml --locked -p horizon-mixins-cli
+          echo 'd2721c2de919d181eaaef2fe58bdc02b9e436e7a' > horizon-source/.horizon-revision
+          python horizon-native/stage_vulkan.py horizon-source
+          mixin-tool/target/debug/horizon-mixins.exe apply --workspace horizon-source --mods horizon-native/mixins --out horizon-staged
+      - name: Link Horizon with Caustica
+        run: cargo build --manifest-path horizon-staged/Cargo.toml --profile fast -p horizon-client --bin horizon-client --locked
+      - name: Bundle client
+        shell: bash
+        run: |
+          mkdir -p dist/client
+          cp horizon-staged/target/fast/horizon-client.exe dist/client/
+          cp horizon-native/README.md dist/client/README.md
+          cp horizon-staged/LICENSE dist/client/HORIZON-LICENSE
+          cp LICENSE.md dist/client/CAUSTICA-LICENSE
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: original-shader-validation-not-installable
+          path: dist/client/shaders
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: caustica-horizon-vulkan-windows
+          path: dist/client/
+          if-no-files-found: error
+

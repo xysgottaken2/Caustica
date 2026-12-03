@@ -315,6 +315,57 @@ impl<'a> PendingBuild<'a> {
         }
     }
 
+    /// Record Caustica's two-geometry entity BLAS. Horizon's atlas contains both
+    /// solid texels and cutouts, so the second (any-hit) slot supplies its alpha test.
+    ///
+    /// # Safety
+    /// Same input and lifetime requirements as [`Self::terrain`].
+    pub unsafe fn entities(
+        &self,
+        command: vk::CommandBuffer,
+        vertices: vk::DeviceAddress,
+        indices: vk::DeviceAddress,
+        vertex_count: u32,
+        triangles: u32,
+    ) -> Result<(Acceleration, AddressBuffer), Error> {
+        if vertices == 0 || indices == 0 || vertex_count == 0 || triangles == 0 {
+            return Err(Error::Unsupported("an entity BLAS requires triangle data"));
+        }
+        let data = vk::AccelerationStructureGeometryTrianglesDataKHR::default()
+            .vertex_format(vk::Format::R32G32B32_SFLOAT)
+            .vertex_data(vk::DeviceOrHostAddressConstKHR {
+                device_address: vertices,
+            })
+            .vertex_stride(12)
+            .max_vertex(vertex_count - 1)
+            .index_type(vk::IndexType::UINT32)
+            .index_data(vk::DeviceOrHostAddressConstKHR {
+                device_address: indices,
+            });
+        let geometry = vk::AccelerationStructureGeometryKHR::default()
+            .geometry_type(vk::GeometryTypeKHR::TRIANGLES)
+            .geometry(vk::AccelerationStructureGeometryDataKHR { triangles: data });
+        let geometries = [
+            geometry.flags(vk::GeometryFlagsKHR::OPAQUE),
+            geometry.flags(vk::GeometryFlagsKHR::NO_DUPLICATE_ANY_HIT_INVOCATION),
+        ];
+        let ranges = [
+            vk::AccelerationStructureBuildRangeInfoKHR::default(),
+            vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(triangles),
+        ];
+        unsafe {
+            self.record(
+                command,
+                vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL,
+                vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_BUILD
+                    | vk::BuildAccelerationStructureFlagsKHR::ALLOW_DATA_ACCESS,
+                &geometries,
+                &[0, triangles],
+                &ranges,
+            )
+        }
+    }
+
     unsafe fn record(
         &self,
         command: vk::CommandBuffer,
