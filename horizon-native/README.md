@@ -1,11 +1,22 @@
-# Fidelity-first Caustica Rust port (0.3.0 development)
-Target: preserve the original Caustica shader sources, material and lighting algorithms, guide passes, denoising, tonemapping and native Vulkan SDKs. No visually simplified WGSL renderer. No standalone executable. This commit is a foundation, not an installable rendering release.
+# Caustica for Horizon
 
-The original shaders/ and native/ sources are unchanged. compile_shaders.py compiles the original stages using the same flags and variants as build.gradle, validates SPIR-V, and records hashes for every source. core/ has Rust CPU shader ABI layouts and tests for section records, material headers, push constants and SBT alignment, plus the near/far source mesh format. The native mixin bridge records Horizon's actual uploaded section and LOD meshes, preserving UV fixed point, sprite layer bits, baked lighting/tint, all solid and translucent quads and tile level/origin. Far removal and clears are hooked. Near eviction reconciliation, tile transition/coverage filtering, untinted material lookup and conversion to the original four ray-tracing buckets remain to be implemented. No ray tracing dispatch is active in this revision.
+This development branch targets Vulkan on Horizon 26.3 at `d2721c2de919d181eaaef2fe58bdc02b9e436e7a`. The original Slang and GLSL shaders, vendor shims, and Java renderer are the visual reference. This branch is a development build with no installable `.hnmod`.
 
-## Required next work
-- Vulkan device setup before creation: full KHR ray tracing pipeline, BDA, descriptor indexing, required vendor features/extensions and optional original SER/OMM support. The old async open_backend mixin was rejected by the tool, so it is removed; a synchronous device setup seam or a maintained Horizon source change is required.
-- Reimplement RtContext, RtGpuExecutor, RtAccel, RtPipeline and RtComposite host ownership, descriptors, SBT, graph and barriers in Rust. Generate full WorldPush and reservoir layout from original Slang reflection; current ABI module covers only fixed records.
-- Feed original material/texture atlas, LabPBR, emitters, entities, weather and near/far triangle data into original shaders. Use the existing dhTableAddr/dhReadyMaskAddr interface for LOD, preserving Horizon's cutout/coverage policy and repeating UVs.
-- Reuse native/ngx_shim, fsr_shim, xess_shim and nrd_shim, including original version pins. Port their Java host calls and resource lifetimes to Rust. Wire original guide images, motion vectors, jitter, exposure, reactive masks, HUD-less frame and presentation pacing. Vendor support is not active. DX12 is a separate backend port; original Vulkan extensions cannot run directly on DX12.
-- Validate actual output against the Java version on matched worlds/settings and test GPU vendors. Only then enable native mod packaging. The CI currently checks the shader and Rust foundations and stages the native terrain bridge; it deliberately does not publish an installable .hnmod until the real rendering pipeline exists.
+The Rust backend creates the original Vulkan ray pipeline, descriptor sets, and shader binding table. The pipeline probe tests creation on a real device using SPIR-V built from Caustica's original shaders. The vendor probe resolves the original exports for DLSS, FSR, XeSS, and NRD. The terrain bridge captures Horizon's uploaded near sections and native LOD tiles. The core tests cover the shader ABI and the byte layout of the original near-to-LOD readiness mask.
+
+## Validation
+
+Compile `shaders/` with the pinned shader toolchain from the Horizon CI workflow.
+
+```sh
+python3 horizon-native/compile_shaders.py build/horizon-shaders
+cargo test --locked --manifest-path horizon-native/core/Cargo.toml
+cargo test --locked --all-targets --manifest-path horizon-native/backend/Cargo.toml
+cargo run --locked --manifest-path horizon-native/backend/Cargo.toml --example pipeline_probe -- build/horizon-shaders
+```
+
+On a staged copy of the exact Horizon source, `stage_vulkan.py` applies the Vulkan device creation hook. Set `CAUSTICA_VULKAN=1` to opt into extra device features and terrain capture in that staged build. The capture bridge is applied with the pinned mixin tool as shown in the CI workflow.
+
+## Remaining renderer integration
+
+Horizon still needs to publish its near terrain and LOD geometry into Caustica's acceleration structures and material tables. This includes the LOD transition policy, repeated sprite UVs, untinted LabPBR materials, and mesh lifetime synchronization. The live frame graph, world inputs, entity and hand geometry, vendor dispatch, denoising, HDR, and frame presentation still need to be connected and tested against the Java renderer in matched scenes. DirectX 12 is outside this branch's scope.

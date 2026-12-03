@@ -14,16 +14,30 @@ source = "renderer.rs"
 [[injection]]
 id = "near_upload"
 target = "horizon_client_render::gfx::Renderer::upload"
-kind = "HEAD"
+kind = "RETURN"
 helper = "upload.rs"
-bindings = [{ name = "renderer", ty = "&Renderer", value = "&*self" }, { name = "key", ty = "SectionKey", value = "key" }, { name = "mesh", ty = "&SectionMesh", value = "mesh" }]
+bindings = [{ name = "renderer", ty = "&Renderer", value = "&*self" }, { name = "key", ty = "SectionKey", value = "key" }, { name = "mesh", ty = "&SectionMesh", value = "mesh" }, { name = "_value", ty = "()", value = "$value" }]
 
 [[injection]]
 id = "far_upload"
 target = "horizon_client_render::gfx::lod::Renderer::upload_lod"
-kind = "HEAD"
+kind = "RETURN"
 helper = "lod_upload.rs"
-bindings = [{ name = "key", ty = "TileKey", value = "key" }, { name = "mesh", ty = "&SectionMesh", value = "mesh" }]
+bindings = [{ name = "renderer", ty = "&Renderer", value = "&*self" }, { name = "key", ty = "TileKey", value = "key" }, { name = "mesh", ty = "&SectionMesh", value = "mesh" }, { name = "_value", ty = "()", value = "$value" }]
+
+[[injection]]
+id = "near_release"
+target = "horizon_client_render::gfx::Renderer::release_section"
+kind = "HEAD"
+helper = "remove.rs"
+bindings = [{ name = "key", ty = "SectionKey", value = "key" }]
+
+[[injection]]
+id = "reconcile_columns"
+target = "horizon_client_render::gfx::Renderer::remove_columns"
+kind = "RETURN"
+helper = "remove_columns.rs"
+bindings = [{ name = "renderer", ty = "&Renderer", value = "&*self" }, { name = "_value", ty = "()", value = "$value" }]
 
 [[injection]]
 id = "far_remove"

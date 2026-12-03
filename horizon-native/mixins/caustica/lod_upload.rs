@@ -1,1 +1,3 @@
-fn lod_upload(key: TileKey, mesh: &SectionMesh) { crate::gfx::caustica_scene::far(key,mesh); }
+fn lod_upload(renderer: &Renderer, key: TileKey, mesh: &SectionMesh, _value: ()) {
+    crate::gfx::caustica_scene::far(renderer, key, mesh);
+}

@@ -1,0 +1,13 @@
+[package]
+name = "caustica-horizon-vulkan"
+version = "0.3.0"
+edition = "2024"
+license = "LGPL-3.0-or-later"
+
+[dependencies]
+ash = { version = "0.38", default-features = false, features = ["std", "debug"] }
+caustica-horizon-core = { path = "../core" }
+libloading = "0.8"
+
+[dev-dependencies]
+ash = { version = "0.38", default-features = false, features = ["loaded"] }

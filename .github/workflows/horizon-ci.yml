@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - run: rustup toolchain install 1.95.0 --profile minimal
       - run: cargo +1.95.0 test --manifest-path horizon-native/core/Cargo.toml --locked
+      - run: cargo +1.95.0 test --manifest-path horizon-native/backend/Cargo.toml --locked --all-targets
   shaders:
     name: Original Slang and GLSL shader validation
     runs-on: ubuntu-24.04
@@ -29,7 +30,7 @@ jobs:
         with:
           vulkan-sdk-version: "1.4.350.0"
           vulkan-sdk-sha256: b65f068ab36263559da49d7cacd7e7b9df23824ca8b68ccc522a2b06f5725df2
-          slang-version: "2026.18"
+          slang-version: "2026.8"
       - run: python3 horizon-native/compile_shaders.py dist/original-shaders
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
