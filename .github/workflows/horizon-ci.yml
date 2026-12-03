@@ -32,6 +32,13 @@ jobs:
           vulkan-sdk-sha256: b65f068ab36263559da49d7cacd7e7b9df23824ca8b68ccc522a2b06f5725df2
           slang-version: "2026.8"
       - run: python3 horizon-native/compile_shaders.py dist/original-shaders
+      - name: Verify Rust layouts against Slang reflection
+        run: |
+          slangc shaders/world/world_layout_probe.slang -target spirv -profile spirv_1_5 \
+            -matrix-layout-column-major -warnings-as-errors all -warnings-disable 41012 \
+            -reflection-json "$RUNNER_TEMP/layouts.json" -o "$RUNNER_TEMP/layouts.spv"
+          spirv-val --target-env vulkan1.2 "$RUNNER_TEMP/layouts.spv"
+          python3 horizon-native/reflect_layouts.py "$RUNNER_TEMP/layouts.json" --check
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: original-shader-validation-not-installable

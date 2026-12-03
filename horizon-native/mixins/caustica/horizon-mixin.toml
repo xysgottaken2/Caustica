@@ -16,14 +16,14 @@ id = "near_upload"
 target = "horizon_client_render::gfx::Renderer::upload"
 kind = "RETURN"
 helper = "upload.rs"
-bindings = [{ name = "renderer", ty = "&Renderer", value = "&*self" }, { name = "key", ty = "SectionKey", value = "key" }, { name = "mesh", ty = "&SectionMesh", value = "mesh" }, { name = "_value", ty = "()", value = "$value" }]
+bindings = [{ name = "_value", ty = "()", value = "$value" }, { name = "renderer", ty = "&Renderer", value = "&*self" }, { name = "key", ty = "SectionKey", value = "key" }, { name = "mesh", ty = "&SectionMesh", value = "mesh" }]
 
 [[injection]]
 id = "far_upload"
 target = "horizon_client_render::gfx::lod::Renderer::upload_lod"
 kind = "RETURN"
 helper = "lod_upload.rs"
-bindings = [{ name = "renderer", ty = "&Renderer", value = "&*self" }, { name = "key", ty = "TileKey", value = "key" }, { name = "mesh", ty = "&SectionMesh", value = "mesh" }, { name = "_value", ty = "()", value = "$value" }]
+bindings = [{ name = "_value", ty = "()", value = "$value" }, { name = "renderer", ty = "&Renderer", value = "&*self" }, { name = "key", ty = "TileKey", value = "key" }, { name = "mesh", ty = "&SectionMesh", value = "mesh" }]
 
 [[injection]]
 id = "near_release"
@@ -37,7 +37,7 @@ id = "reconcile_columns"
 target = "horizon_client_render::gfx::Renderer::remove_columns"
 kind = "RETURN"
 helper = "remove_columns.rs"
-bindings = [{ name = "renderer", ty = "&Renderer", value = "&*self" }, { name = "_value", ty = "()", value = "$value" }]
+bindings = [{ name = "_value", ty = "()", value = "$value" }, { name = "renderer", ty = "&Renderer", value = "&*self" }]
 
 [[injection]]
 id = "far_remove"

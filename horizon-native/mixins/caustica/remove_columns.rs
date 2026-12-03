@@ -1,3 +1,3 @@
-fn remove_columns(renderer: &Renderer, _value: ()) {
+fn remove_columns(_value: (), renderer: &Renderer) {
     crate::gfx::caustica_scene::retain_near(renderer);
 }
