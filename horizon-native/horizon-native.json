@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "caustica",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "game": "26.3",
   "horizon": "d2721c2de919d181eaaef2fe58bdc02b9e436e7a",
   "mixins": "5a64af938ec86b00d53d16a408aabc0038fb3e57"

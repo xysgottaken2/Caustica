@@ -1,1 +1,1 @@
-fn clear() { crate::gfx::caustica_rt::clear(); }
+fn clear() { crate::gfx::caustica_scene::clear(); }

@@ -1,20 +1,43 @@
-name: Horizon Native Mod CI
+name: Horizon Fidelity Port CI
 on:
   push:
     branches: [horizon]
-    paths: ["horizon-native/**", ".github/workflows/horizon-ci.yml"]
+    paths: ["horizon-native/**", "shaders/**", ".github/workflows/horizon-ci.yml"]
   pull_request:
     branches: [horizon]
-    paths: ["horizon-native/**", ".github/workflows/horizon-ci.yml"]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: horizon-native-${{ github.ref }}
+  group: horizon-fidelity-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  abi:
+    name: Rust shader ABI and scene tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - run: cargo +1.95.0 test --manifest-path horizon-native/core/Cargo.toml
+  shaders:
+    name: Original Slang and GLSL shader validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install same shader tools as Caustica Java
+        uses: ./.github/actions/shader-tools
+        with:
+          vulkan-sdk-version: "1.4.350.0"
+          vulkan-sdk-sha256: b65f068ab36263559da49d7cacd7e7b9df23824ca8b68ccc522a2b06f5725df2
+          slang-version: "2026.18"
+      - run: python3 horizon-native/compile_shaders.py dist/original-shaders
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: original-shader-validation-not-installable
+          path: dist/original-shaders/
+          if-no-files-found: error
   validate:
-    name: Validate native mixins and compile renderer
+    name: Validate native terrain and LOD bridge
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -43,10 +66,4 @@ jobs:
           mixin-tool/target/debug/horizon-mixins apply --workspace horizon-source --mods horizon-native/mixins --out horizon-staged
       - name: Typecheck patched renderer
         run: cargo check --manifest-path horizon-staged/Cargo.toml -p horizon-client-render --locked
-      - name: Package native source mod
-        run: python3 horizon-native/package.py dist/caustica-horizon-0.2.0.hnmod
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: caustica-horizon-native
-          path: dist/*.hnmod
-          if-no-files-found: error
+
