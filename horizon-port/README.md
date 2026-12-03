@@ -50,3 +50,12 @@ This is a first engineering slice, not a claim of graphical parity or real-time 
 
 Source references: docs/native-mods.md and docs/graphics.md in the pinned Horizon mirror,
 and wgpu 30.0.1 documentation. Existing Java branches and shaders are unchanged.
+
+## GitHub Actions
+
+The dedicated `Horizon Rust CI` workflow builds the Rust capture prototype on Windows x64
+and Linux x64, runs CPU unit tests, and uploads platform-specific executables and license files.
+It starts automatically on relevant pushes to the `horizon` branch. The existing Java CI
+still builds Fabric JARs and is separate. GitHub-hosted runners do not validate hardware ray tracing.
+The executable requires a Horizon render capture; it is not an installable native mod.
+The dependency lockfile is generated during each build until a reviewed lockfile is committed.

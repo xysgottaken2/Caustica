@@ -1,0 +1,73 @@
+name: Horizon Rust CI
+
+on:
+  push:
+    branches: [horizon]
+    paths:
+      - "horizon-port/**"
+      - ".github/workflows/horizon-ci.yml"
+  pull_request:
+    branches: [horizon]
+    paths:
+      - "horizon-port/**"
+      - ".github/workflows/horizon-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: horizon-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+
+jobs:
+  build:
+    name: Rust tests and release build (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows-x64
+            executable: caustica-horizon.exe
+          - os: ubuntu-24.04
+            platform: linux-x64
+            executable: caustica-horizon
+    defaults:
+      run:
+        shell: bash
+        working-directory: horizon-port
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust 1.95
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup override set 1.95.0
+          rustc --version
+          cargo --version
+      - name: Resolve dependencies
+        run: cargo generate-lockfile
+      - name: Compile and run CPU unit tests
+        run: cargo test --locked --all-targets
+      - name: Build release executable
+        run: cargo build --locked --release
+      - name: Package executable and documentation
+        run: |
+          mkdir -p dist
+          cp "target/release/${{ matrix.executable }}" dist/
+          cp README.md dist/
+          cp ../LICENSE.md ../COPYING ../COPYING.LESSER dist/
+          cp Cargo.lock dist/
+      - name: Upload Horizon prototype
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: caustica-horizon-${{ matrix.platform }}
+          path: horizon-port/dist/
+          if-no-files-found: error
+          retention-days: 14
