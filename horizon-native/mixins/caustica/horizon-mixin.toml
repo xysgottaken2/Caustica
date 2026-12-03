@@ -1,0 +1,71 @@
+[mod]
+id = "caustica"
+version = "0.2.0"
+
+[compatibility]
+horizon_revision = "d2721c2de919d181eaaef2fe58bdc02b9e436e7a"
+
+[[module]]
+id = "caustica_rt"
+file = "crates/horizon-client-render/src/gfx.rs"
+name = "caustica_rt"
+source = "renderer.rs"
+
+[[injection]]
+id = "ray_query_features"
+target = "horizon_client_render::gfx::open_backend"
+kind = "MODIFY_VARIABLE"
+variable = { name = "features", ordinal = 0, at = "STORE" }
+require = 1
+ordinal = 0
+helper = "features.rs"
+bindings = [{ name = "value", ty = "wgpu::Features", value = "$value" }, { name = "adapter", ty = "&wgpu::Adapter", value = "$local_ref:adapter:0" }]
+
+[[injection]]
+id = "experimental_opt_in"
+target = "horizon_client_render::gfx::open_backend"
+kind = "MODIFY_VARIABLE"
+variable = { name = "desc", ordinal = 0, at = "STORE" }
+require = 1
+ordinal = 0
+helper = "device.rs"
+bindings = [{ name = "value", ty = "wgpu::DeviceDescriptor<'_>", value = "$value" }]
+
+[[injection]]
+id = "unpacked_meshes"
+target = "horizon_client_render::gfx::packed_wanted"
+kind = "RETURN"
+helper = "packed.rs"
+bindings = [{ name = "value", ty = "bool", value = "$value" }]
+
+[[injection]]
+id = "upload_mesh"
+target = "horizon_client_render::gfx::Renderer::upload"
+kind = "HEAD"
+helper = "upload.rs"
+bindings = [{ name = "renderer", ty = "&Renderer", value = "&*self" }, { name = "key", ty = "SectionKey", value = "key" }, { name = "mesh", ty = "&SectionMesh", value = "mesh" }]
+
+[[injection]]
+id = "remove_columns"
+target = "horizon_client_render::gfx::Renderer::remove_columns"
+kind = "MODIFY_VARIABLE"
+variable = { name = "columns", ordinal = 0, at = "STORE" }
+require = 1
+ordinal = 0
+helper = "remove.rs"
+bindings = [{ name = "value", ty = "Vec<(i32, i32)>", value = "$value" }]
+
+[[injection]]
+id = "clear_world"
+target = "horizon_client_render::gfx::Renderer::clear_sections"
+kind = "HEAD"
+helper = "clear.rs"
+bindings = []
+
+[[injection]]
+id = "render_world"
+hook = "world_drawn"
+hook_version = 1
+kind = "HEAD"
+helper = "draw.rs"
+bindings = [{ name = "world", ty = "&mut WorldDrawn<'_>", value = "&mut *world" }]

@@ -1,73 +1,52 @@
-name: Horizon Rust CI
-
+name: Horizon Native Mod CI
 on:
   push:
     branches: [horizon]
-    paths:
-      - "horizon-port/**"
-      - ".github/workflows/horizon-ci.yml"
+    paths: ["horizon-native/**", ".github/workflows/horizon-ci.yml"]
   pull_request:
     branches: [horizon]
-    paths:
-      - "horizon-port/**"
-      - ".github/workflows/horizon-ci.yml"
+    paths: ["horizon-native/**", ".github/workflows/horizon-ci.yml"]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
-  group: horizon-${{ github.workflow }}-${{ github.ref }}
+  group: horizon-native-${{ github.ref }}
   cancel-in-progress: true
-
-env:
-  CARGO_TERM_COLOR: always
-  RUST_BACKTRACE: "1"
-
 jobs:
-  build:
-    name: Rust tests and release build (${{ matrix.platform }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-2022
-            platform: windows-x64
-            executable: caustica-horizon.exe
-          - os: ubuntu-24.04
-            platform: linux-x64
-            executable: caustica-horizon
-    defaults:
-      run:
-        shell: bash
-        working-directory: horizon-port
+  validate:
+    name: Validate native mixins and compile renderer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Install Rust 1.95
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup override set 1.95.0
-          rustc --version
-          cargo --version
-      - name: Resolve dependencies
-        run: cargo generate-lockfile
-      - name: Compile and run CPU unit tests
-        run: cargo test --locked --all-targets
-      - name: Build release executable
-        run: cargo build --locked --release
-      - name: Package executable and documentation
-        run: |
-          mkdir -p dist
-          cp "target/release/${{ matrix.executable }}" dist/
-          cp README.md dist/
-          cp ../LICENSE.md ../COPYING ../COPYING.LESSER dist/
-          cp Cargo.lock dist/
-      - name: Upload Horizon prototype
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Checkout exact Horizon source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          name: caustica-horizon-${{ matrix.platform }}
-          path: horizon-port/dist/
+          repository: Akshar-Tamhankar/horizon
+          ref: d2721c2de919d181eaaef2fe58bdc02b9e436e7a
+          path: horizon-source
+      - name: Checkout exact mixin tool from community mirror
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: YKKULTRA/horizon-mixins
+          ref: 5a64af938ec86b00d53d16a408aabc0038fb3e57
+          path: mixin-tool
+      - name: Prepare Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+      - name: Build mixin compiler
+        run: cargo build --manifest-path mixin-tool/Cargo.toml --locked -p horizon-mixins-cli
+      - name: Apply native mod to pinned Horizon
+        run: |
+          echo 'd2721c2de919d181eaaef2fe58bdc02b9e436e7a' > horizon-source/.horizon-revision
+          mixin-tool/target/debug/horizon-mixins apply --workspace horizon-source --mods horizon-native/mixins --out horizon-staged
+      - name: Typecheck patched renderer
+        run: cargo check --manifest-path horizon-staged/Cargo.toml -p horizon-client-render --locked
+      - name: Package native source mod
+        run: python3 horizon-native/package.py dist/caustica-horizon-0.2.0.hnmod
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: caustica-horizon-native
+          path: dist/*.hnmod
           if-no-files-found: error
-          retention-days: 14
