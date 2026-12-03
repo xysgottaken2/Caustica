@@ -1,0 +1,46 @@
+diff --git a/third_party/wgpu-hal/src/vulkan/adapter.rs b/third_party/wgpu-hal/src/vulkan/adapter.rs
+index 196daf4..9443655 100644
+--- a/third_party/wgpu-hal/src/vulkan/adapter.rs
++++ b/third_party/wgpu-hal/src/vulkan/adapter.rs
+@@ -8,6 +8,8 @@ use crate::{vulkan::semaphore_list::SemaphoreList, AllocationSizes};
+ 
+ use super::semaphore_list::SemaphoreListMode;
+ 
++mod caustica;
++
+ fn depth_stencil_required_flags() -> vk::FormatFeatureFlags {
+     vk::FormatFeatureFlags::SAMPLED_IMAGE | vk::FormatFeatureFlags::DEPTH_STENCIL_ATTACHMENT
+ }
+@@ -146,6 +148,7 @@ pub struct PhysicalDeviceFeatures {
+     vulkan_memory_model: Option<vk::PhysicalDeviceVulkanMemoryModelFeaturesKHR<'static>>,
+ 
+     shader_draw_parameters: Option<vk::PhysicalDeviceShaderDrawParametersFeatures<'static>>,
++    caustica: caustica::ExtraFeatures,
+ }
+ 
+ impl PhysicalDeviceFeatures {
+@@ -237,7 +240,7 @@ impl PhysicalDeviceFeatures {
+         if let Some(ref mut feature) = self.shader_draw_parameters {
+             info = info.push_next(feature);
+         }
+-        info
++        self.caustica.add_to_device_create(info)
+     }
+ 
+     fn supports_storage_input_output_16(&self) -> bool {
+@@ -639,6 +642,7 @@ impl PhysicalDeviceFeatures {
+             } else {
+                 None
+             },
++            caustica: Default::default(),
+             shader_draw_parameters: if device_api_version >= vk::API_VERSION_1_1 {
+                 let needed = requested_features.contains(wgt::Features::SHADER_DRAW_INDEX);
+                 Some(
+@@ -3001,6 +3005,7 @@ impl super::Adapter {
+     ) -> Result<crate::OpenDevice<super::Api>, crate::DeviceError> {
+         let mut enabled_extensions = self.required_device_extensions(features);
+         let mut enabled_phd_features = self.physical_device_features(&enabled_extensions, features);
++        caustica::enable(self, &mut enabled_phd_features, &mut enabled_extensions);
+ 
+         let family_index = 0; //TODO
+         let family_info = vk::DeviceQueueCreateInfo::default()
