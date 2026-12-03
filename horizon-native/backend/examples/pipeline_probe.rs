@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! Use a physical Vulkan device to create the original ray pipeline and SBT.
+//! Use a physical Vulkan device to run the original ray pipeline offscreen.
+
+#[path = "support/probe_frame.rs"]
+mod probe_frame;
 
 use std::{error::Error, path::Path};
 
@@ -118,10 +121,16 @@ fn probe(instance: &Instance, shaders: &Path) -> Result<(), Box<dyn Error>> {
             .push_next(&mut query);
         let device = unsafe { instance.create_device(physical, &info, None)? };
         let result = (|| -> Result<(), Box<dyn Error>> {
-            let _pipeline = unsafe {
+            let mut pipeline = unsafe {
                 RayPipeline::new(instance, physical, &device, shaders, 512, false, false)
             }?;
-            build_probe_scene(instance, physical, &device, queue_family as u32)
+            build_probe_scene(
+                instance,
+                physical,
+                &device,
+                queue_family as u32,
+                &mut pipeline,
+            )
         })();
         unsafe { device.destroy_device(None) };
         result?;
@@ -139,6 +148,7 @@ fn build_probe_scene(
     physical: vk::PhysicalDevice,
     device: &ash::Device,
     queue_family: u32,
+    pipeline: &mut RayPipeline<'_>,
 ) -> Result<(), Box<dyn Error>> {
     let info = vk::CommandPoolCreateInfo::default().queue_family_index(queue_family);
     let pool = unsafe { device.create_command_pool(&info, None) }?;
@@ -208,16 +218,15 @@ fn build_probe_scene(
                 &[],
             )
         };
-        let (_tlas, _tlas_scratch) = unsafe { builds.top_level(command, instances.address, 1) }?;
-        unsafe { device.end_command_buffer(command) }?;
-        let queue = unsafe { device.get_device_queue(queue_family, 0) };
-        let commands = [command];
-        let submit = vk::SubmitInfo::default().command_buffers(&commands);
-        unsafe {
-            device.queue_submit(queue, &[submit], vk::Fence::null())?;
-            device.queue_wait_idle(queue)?;
-        }
-        Ok(())
+        let (tlas, _tlas_scratch) = unsafe { builds.top_level(command, instances.address, 1) }?;
+        probe_frame::trace_and_readback(
+            device,
+            &memory,
+            command,
+            queue_family,
+            tlas.handle,
+            pipeline,
+        )
     })();
     unsafe { device.destroy_command_pool(pool, None) };
     result

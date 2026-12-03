@@ -2,7 +2,7 @@
 
 This development branch targets Vulkan on Horizon 26.3 at `d2721c2de919d181eaaef2fe58bdc02b9e436e7a`. The original Slang and GLSL shaders, vendor shims, and Java renderer are the visual reference. This branch is a development build with no installable `.hnmod`.
 
-The Rust backend creates the original Vulkan ray pipeline, descriptor sets, and shader binding table. The pipeline probe tests creation and builds sample terrain acceleration structures on a real device using SPIR-V built from Caustica's original shaders. The vendor probe resolves the original exports for DLSS, FSR, XeSS, and NRD. The terrain bridge captures Horizon's uploaded near sections and native LOD tiles. The core tests cover the shader ABI and the byte layout of the original near-to-LOD readiness mask. CI regenerates the world and ReSTIR layouts from Slang reflection and compares them with the Rust records.
+The Rust backend creates the original Vulkan ray pipeline, descriptor sets, and shader binding table. The pipeline probe builds sample terrain acceleration structures, runs the original primary and indirect passes on a Vulkan device, and checks HDR radiance and geometry hits in the readback. The vendor probe resolves the original exports for DLSS, FSR, XeSS, and NRD. The terrain bridge captures Horizon's uploaded near sections and native LOD tiles. The core tests cover the shader ABI and the byte layout of the original near-to-LOD readiness mask. CI regenerates the world and ReSTIR layouts from Slang reflection and compares them with the Rust records.
 
 ## Validation
 

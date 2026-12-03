@@ -114,6 +114,46 @@ impl AddressBuffer {
         flush?;
         Ok(())
     }
+
+    /// # Safety
+    /// GPU writes must be visible to the host and complete, and the memory
+    /// cannot be accessed concurrently while it is mapped.
+    pub unsafe fn read(&mut self, data: &mut [u8]) -> Result<(), Error> {
+        if !self
+            .properties
+            .contains(vk::MemoryPropertyFlags::HOST_VISIBLE)
+            || data.len() as u64 > self.size
+        {
+            return Err(Error::Unsupported(
+                "Vulkan buffer read exceeds its mappable range",
+            ));
+        }
+        let base = unsafe {
+            self.device
+                .map_memory(self.memory, 0, vk::WHOLE_SIZE, vk::MemoryMapFlags::empty())
+        }?;
+        let visible = if self
+            .properties
+            .contains(vk::MemoryPropertyFlags::HOST_COHERENT)
+        {
+            Ok(())
+        } else {
+            unsafe {
+                self.device
+                    .invalidate_mapped_memory_ranges(&[vk::MappedMemoryRange::default()
+                        .memory(self.memory)
+                        .size(vk::WHOLE_SIZE)])
+            }
+        };
+        if visible.is_ok() {
+            unsafe {
+                std::ptr::copy_nonoverlapping(base.cast::<u8>(), data.as_mut_ptr(), data.len())
+            };
+        }
+        unsafe { self.device.unmap_memory(self.memory) };
+        visible?;
+        Ok(())
+    }
 }
 
 impl Drop for AddressBuffer {
