@@ -24,5 +24,7 @@ for p in sorted((repo/"shaders").rglob("*")):
     if base=="world.rgen":compile_one(p,"world_ser.rgen",["-DCAUSTICA_ENABLE_EXT_SER","-capability","spvShaderInvocationReorderEXT"])
     if base=="fg_sky_mask.comp":compile_one(p,"fg_sky_mask_rgba8.comp",["-DCAUSTICA_FG_MASK_RGBA8"])
     if base=="native_fg_interp.comp":compile_one(p,"native_fg_interp_rgba8.comp",["-DCAUSTICA_NFG_RGBA8"])
+    if base in ("world.rchit", "world.rahit"):
+        compile_one(p,"horizon_"+base,["-DCAUSTICA_HORIZON"])
 assert all(k in manifest for k in ("world.rgen.spv","world_primary.rgen.spv","world.rchit.spv","world.rahit.spv","world.rmiss.spv","world_ser.rgen.spv","svgf_reproject.comp.spv","svgf_atrous.comp.spv","display.comp.spv"))
 (out/"manifest.json").write_text(json.dumps({"stages":manifest,"source_tree":{p.relative_to(repo).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((repo/"shaders").rglob("*")) if p.is_file()}},indent=2)+"\n")

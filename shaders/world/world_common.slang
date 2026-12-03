@@ -328,6 +328,10 @@ public static const uint TERRAIN_PRIM_TRANSLUCENT = 32u;
 // the transition radius, while "is this a rainy biome" must change exactly at the biome border — blending
 // it would put impact rings several blocks inside a snow biome, which is the bug this bit exists to fix.
 public static const uint TERRAIN_PRIM_RAIN_BIOME = 64u;
+#ifdef CAUSTICA_HORIZON
+// Horizon's native LOD tiles retain the sprite ID and world-sized repeat UVs.
+public static const uint TERRAIN_PRIM_HORIZON_LOD = 128u;
+#endif
 // Prim.flags (entity prims): a vanilla rain/snow sheet captured by RtWeatherCapture, or one of
 // vanilla's little rain-impact/splash billboards. Shares the flags lane the portal tags use on terrain —
 // particles never carry portal tags, so the bit is unambiguous. It selects the weather COVERAGE rules:

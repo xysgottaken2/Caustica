@@ -2,7 +2,7 @@ name: Horizon Fidelity Port CI
 on:
   push:
     branches: [horizon, horizon-vulkan]
-    paths: ["horizon-native/**", "shaders/**", ".github/workflows/horizon-ci.yml"]
+    paths: ["horizon-native/**", "native/**", "shaders/**", ".github/workflows/horizon-ci.yml"]
   pull_request:
     branches: [horizon, horizon-vulkan]
   workflow_dispatch:
@@ -74,6 +74,6 @@ jobs:
           mixin-tool/target/debug/horizon-mixins apply --workspace horizon-source --mods horizon-native/mixins --out horizon-staged
       - name: Stage Vulkan device support
         run: python3 horizon-native/stage_vulkan.py horizon-staged
-      - name: Typecheck patched renderer
-        run: cargo check --manifest-path horizon-staged/Cargo.toml -p horizon-client-render --locked
+      - name: Typecheck patched Horizon client
+        run: cargo check --manifest-path horizon-staged/Cargo.toml -p horizon-client --no-default-features --locked
 

@@ -231,6 +231,7 @@ impl<'a> PendingBuild<'a> {
         indices: vk::DeviceAddress,
         vertex_count: u32,
         triangles: [u32; TERRAIN_BUCKETS],
+        lod: bool,
     ) -> Result<(Acceleration, AddressBuffer), Error> {
         if vertices == 0 || indices == 0 || vertex_count == 0 || triangles == [0; TERRAIN_BUCKETS] {
             return Err(Error::Unsupported("a terrain BLAS requires triangle data"));
@@ -247,7 +248,7 @@ impl<'a> PendingBuild<'a> {
                 device_address: indices,
             });
         let geometries = std::array::from_fn::<_, TERRAIN_BUCKETS, _>(|i| {
-            let flags = if i == BUCKET_SOLID {
+            let flags = if i == BUCKET_SOLID && !lod {
                 vk::GeometryFlagsKHR::OPAQUE
             } else {
                 vk::GeometryFlagsKHR::NO_DUPLICATE_ANY_HIT_INVOCATION

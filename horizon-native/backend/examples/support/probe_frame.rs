@@ -122,7 +122,7 @@ pub(super) fn trace_and_readback(
     command: vk::CommandBuffer,
     queue_family: u32,
     tlas: vk::AccelerationStructureKHR,
-    pipeline: &mut RayPipeline<'_>,
+    pipeline: &mut RayPipeline,
 ) -> Result<(), Box<dyn Error>> {
     let rgba = vk::Format::R16G16B16A16_SFLOAT;
     let rg = vk::Format::R16G16_SFLOAT;

@@ -920,6 +920,12 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
     float3 tp1 = HitTriangleVertexPosition(1);
     float3 tp2 = HitTriangleVertexPosition(2);
     float blockLod = rayConeTextureLod(rayCone, texSizePx(blockAlbedoAtlas), tp0, tp1, tp2, uv0, uv1, uv2);
+#ifdef CAUSTICA_HORIZON
+    if ((pr.flags & TERRAIN_PRIM_HORIZON_LOD) != 0u) {
+        float4 rect = materialHeader.albedoUv;
+        uv = rect.xy + frac((uv - rect.xy) * rect.zw) / rect.zw;
+    }
+#endif
 
     // Orient the GEOMETRIC normal toward the viewer FIRST (double-sided geometry), so the normal-map TBN
     // is built in the correct hemisphere. Doing this before the map — rather than flipping the perturbed

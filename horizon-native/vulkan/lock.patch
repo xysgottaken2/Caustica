@@ -1,0 +1,33 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 3608829..066b8cb 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -424,6 +424,19 @@ dependencies = [
+  "zip",
+ ]
+ 
++[[package]]
++name = "caustica-horizon-core"
++version = "0.3.0"
++
++[[package]]
++name = "caustica-horizon-vulkan"
++version = "0.3.0"
++dependencies = [
++ "ash",
++ "caustica-horizon-core",
++ "libloading",
++]
++
+ [[package]]
+ name = "cbc"
+ version = "0.1.2"
+@@ -1675,6 +1688,8 @@ name = "horizon-hdr"
+ version = "0.1.0"
+ dependencies = [
+  "ash",
++ "caustica-horizon-core",
++ "caustica-horizon-vulkan",
+  "wayland-backend",
+  "wayland-client",
+  "wayland-protocols",

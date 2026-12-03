@@ -62,8 +62,8 @@ pub struct FrameImages {
     pub celestials: vk::DescriptorImageInfo,
 }
 
-pub struct RayPipeline<'a> {
-    device: &'a Device,
+pub struct RayPipeline {
+    device: Device,
     rt: ray_tracing_pipeline::Device,
     frame_layout: vk::DescriptorSetLayout,
     bindless_layout: vk::DescriptorSetLayout,
@@ -79,7 +79,7 @@ pub struct RayPipeline<'a> {
     stride: vk::DeviceSize,
 }
 
-impl<'a> RayPipeline<'a> {
+impl RayPipeline {
     /// # Safety
     /// All handles must belong to the same live Vulkan instance. The device must
     /// have Caustica's RT and descriptor-indexing features enabled. Set the SER
@@ -87,11 +87,12 @@ impl<'a> RayPipeline<'a> {
     pub unsafe fn new(
         instance: &Instance,
         physical: vk::PhysicalDevice,
-        device: &'a Device,
+        device: &Device,
         shaders: &Path,
         bindless_capacity: u32,
         ser: bool,
         omm: bool,
+        horizon: bool,
     ) -> Result<Self, Error> {
         let mut rt_properties = vk::PhysicalDeviceRayTracingPipelinePropertiesKHR::default();
         let mut indexing = vk::PhysicalDeviceDescriptorIndexingProperties::default();
@@ -127,7 +128,7 @@ impl<'a> RayPipeline<'a> {
         }
 
         let mut result = Self {
-            device,
+            device: device.clone(),
             rt: ray_tracing_pipeline::Device::new(instance, device),
             frame_layout: vk::DescriptorSetLayout::null(),
             bindless_layout: vk::DescriptorSetLayout::null(),
@@ -144,7 +145,7 @@ impl<'a> RayPipeline<'a> {
         };
         unsafe {
             result.create_descriptors(total_samplers)?;
-            result.create_pipeline(shaders, ser, omm)?;
+            result.create_pipeline(shaders, ser, omm, horizon)?;
             result.create_sbt(instance, physical, rt_properties)?;
         }
         Ok(result)
@@ -237,6 +238,7 @@ impl<'a> RayPipeline<'a> {
         shaders: &Path,
         ser: bool,
         omm: bool,
+        horizon: bool,
     ) -> Result<(), Error> {
         let indirect = if ser {
             "world_ser.rgen.spv"
@@ -248,11 +250,25 @@ impl<'a> RayPipeline<'a> {
             (indirect, RAYGEN),
             ("world.rmiss.spv", MISS),
             ("world_guide.rmiss.spv", MISS),
-            ("world.rchit.spv", HIT),
-            ("world.rahit.spv", ANY_HIT),
+            (
+                if horizon {
+                    "horizon_world.rchit.spv"
+                } else {
+                    "world.rchit.spv"
+                },
+                HIT,
+            ),
+            (
+                if horizon {
+                    "horizon_world.rahit.spv"
+                } else {
+                    "world.rahit.spv"
+                },
+                ANY_HIT,
+            ),
         ];
         let mut modules = ShaderModules {
-            device: self.device,
+            device: &self.device,
             modules: Vec::new(),
         };
         for (name, _) in files {
@@ -291,11 +307,15 @@ impl<'a> RayPipeline<'a> {
                 group
                     .ty(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP)
                     .closest_hit_shader(GENERAL_GROUPS)
-                    .any_hit_shader(if uses_any_hit(index - GENERAL_GROUPS) {
-                        GENERAL_GROUPS + 1
-                    } else {
-                        unused
-                    })
+                    .any_hit_shader(
+                        if uses_any_hit(index - GENERAL_GROUPS)
+                            || (horizon && index - GENERAL_GROUPS < SBT_ENTITY_OFFSET)
+                        {
+                            GENERAL_GROUPS + 1
+                        } else {
+                            unused
+                        },
+                    )
             }
         });
         let flags = if omm {
@@ -356,7 +376,7 @@ impl<'a> RayPipeline<'a> {
         let memory = unsafe { instance.get_physical_device_memory_properties(physical) };
         let mut buffer = unsafe {
             AddressBuffer::new(
-                self.device,
+                &self.device,
                 &memory,
                 bytes + align - 1,
                 vk::BufferUsageFlags::SHADER_BINDING_TABLE_KHR,
@@ -505,7 +525,7 @@ impl<'a> RayPipeline<'a> {
     }
 }
 
-impl Drop for RayPipeline<'_> {
+impl Drop for RayPipeline {
     fn drop(&mut self) {
         // The unsafe recording APIs require callers to retire GPU use before drop.
         unsafe {

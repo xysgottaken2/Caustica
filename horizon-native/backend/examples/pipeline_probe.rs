@@ -122,7 +122,9 @@ fn probe(instance: &Instance, shaders: &Path) -> Result<(), Box<dyn Error>> {
         let device = unsafe { instance.create_device(physical, &info, None)? };
         let result = (|| -> Result<(), Box<dyn Error>> {
             let mut pipeline = unsafe {
-                RayPipeline::new(instance, physical, &device, shaders, 512, false, false)
+                RayPipeline::new(
+                    instance, physical, &device, shaders, 512, false, false, false,
+                )
             }?;
             build_probe_scene(
                 instance,
@@ -148,7 +150,7 @@ fn build_probe_scene(
     physical: vk::PhysicalDevice,
     device: &ash::Device,
     queue_family: u32,
-    pipeline: &mut RayPipeline<'_>,
+    pipeline: &mut RayPipeline,
 ) -> Result<(), Box<dyn Error>> {
     let info = vk::CommandPoolCreateInfo::default().queue_family_index(queue_family);
     let pool = unsafe { device.create_command_pool(&info, None) }?;
@@ -190,8 +192,16 @@ fn build_probe_scene(
                     .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
             )
         }?;
-        let (blas, _blas_scratch) =
-            unsafe { builds.terrain(command, vertices.address, indices.address, 3, [1, 0, 0, 0]) }?;
+        let (blas, _blas_scratch) = unsafe {
+            builds.terrain(
+                command,
+                vertices.address,
+                indices.address,
+                3,
+                [1, 0, 0, 0],
+                false,
+            )
+        }?;
         let transform = [
             1.0f32, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
         ];

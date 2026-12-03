@@ -1,0 +1,147 @@
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+index 83413db..d6dc7f4 100644
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -1515,6 +1515,8 @@ pub struct Renderer {
+     /// CPU copies of the section and far tile meshes uploaded while `render-capture` is on
+     /// (`keep_capture_copies`, or `HORIZON_RENDER_CAPTURE` at creation); `None` otherwise.
+     capture_copies: Option<capture::Copies>,
++    #[cfg(not(target_os = "macos"))]
++    caustica: Option<horizon_hdr::caustica::LiveRenderer>,
+     /// A scene to write from the next frame (`horizon-ctl render-capture DIR`).
+     pub capture: Option<capture::Request>,
+     /// Outcome of the last capture: its summary, or the error.
+@@ -4952,6 +4954,8 @@ impl Renderer {
+                 .then(capture::Copies::default),
+             capture: None,
+             capture_result: None,
++            #[cfg(not(target_os = "macos"))]
++            caustica: None,
+         })
+     }
+     /// The first-person hand's quads, which follow `first` quads of the entity buffer.
+@@ -7218,6 +7222,60 @@ impl Renderer {
+         self.rebuild_terrain_group();
+     }
+     /// The views `render` draws `frame` from.
++    #[cfg(not(target_os = "macos"))]
++    pub fn configure_caustica(&mut self, assets: &crate::assets::RenderAssets, hud_atlas: (&[u8], u32, u32)) {
++        if std::env::var_os("CAUSTICA_VULKAN").as_deref() != Some(std::ffi::OsStr::new("1"))
++            || self.info.backend != wgpu::Backend::Vulkan { return; }
++        let mut names = vec![None; assets.texture_layers as usize];
++        for (name, &layer) in &assets.sprite_layers {
++            if let Some(slot) = names.get_mut(layer as usize) { *slot = Some(name.as_str()); }
++        }
++        let sprites = assets.pixels.get();
++        let input = horizon_hdr::caustica::AtlasInput { sprites: &sprites, sprite_size: assets.sprite_size,
++            names, rgba: hud_atlas.0, extent: [hud_atlas.1, hud_atlas.2] };
++        match horizon_hdr::caustica::LiveRenderer::new(&self.device, &self.queue, input) {
++            Ok(runtime) => { self.caustica = Some(runtime); log::info!("Caustica Vulkan renderer initialized"); }
++            Err(error) => log::error!("Caustica startup failed: {error}"),
++        }
++    }
++
++    #[cfg(not(target_os = "macos"))]
++    fn draw_caustica(&mut self, frame: &Frame, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView,
++        size: [u32; 2], projection: Mat4) {
++        if self.caustica.is_none() { return; }
++        let meshes = caustica_scene::snapshot(self);
++        let direction = |angle: f32| { let a = angle.to_radians(); [0.0, a.cos(), -a.sin()] };
++        let atlas_rect = |vertices: &[Vertex]| {
++            let mut lo = [1.0f32; 2];
++            let mut hi = [0.0f32; 2];
++            for v in vertices { for axis in 0..2 { lo[axis] = lo[axis].min(v.uv[axis]); hi[axis] = hi[axis].max(v.uv[axis]); } }
++            [lo[0], lo[1], hi[0], hi[1]]
++        };
++        let input = horizon_hdr::caustica::Frame {
++            view_proj: projection.to_cols_array_2d(), inv_view_proj: projection.inverse().to_cols_array_2d(),
++            view: self.views(frame).primary().view.to_cols_array_2d(),
++            projection: self.views(frame).primary().projection.to_cols_array_2d(),
++            fov: frame.fov_degrees.to_radians(),
++            camera: frame.camera.to_array(), size, distance: frame.depth_far.max(frame.distance),
++            sky: [frame.sky.sky_color[0], frame.sky.sky_color[1], frame.sky.sky_color[2], frame.sky.sky_light_factor],
++            sun: direction(frame.sky.sun_angle), moon: direction(frame.sky.moon_angle),
++            moon_phase: (frame.pack.day_time.div_euclid(24_000).rem_euclid(8) as f32 - 4.0).abs(),
++            star_angle: frame.sky.star_angle.to_radians(), star_brightness: frame.sky.star_brightness,
++            sun_uv: frame.celestial.get(..4).map_or([0.; 4], atlas_rect),
++            moon_uv: frame.celestial.get(4..8).map_or([0.; 4], atlas_rect),
++            rain: frame.pack.rain, thunder: frame.pack.thunder, cloud_height: frame.sky.cloud_height,
++            cloud_color: frame.sky.cloud_color, water_color: frame.water_fog, underwater: frame.underwater,
++            dimension: if frame.end_sky { 2 } else if frame.pack.has_ceiling { 1 } else { 0 },
++            held_light: f32::from(frame.pack.held_light[0].max(frame.pack.held_light[1]) as i16) / 15.0,
++            time: frame.game_time / 20.0,
++        };
++        if let Some(runtime) = &mut self.caustica
++            && let Err(error) = runtime.render(&self.queue, encoder, target, self.frame_format, input, &meshes) {
++            log::error!("Caustica frame failed: {error}");
++            self.caustica = None;
++        }
++    }
++
+     pub fn views(&self, frame: &Frame) -> ViewSet {
+         ViewSet::single(self.screen_view(
+             frame.fov_degrees,
+@@ -11039,6 +11097,8 @@ impl Renderer {
+             );
+         }
+         if !frame.title {
++            #[cfg(not(target_os = "macos"))]
++            self.draw_caustica(frame, &mut encoder, &view_target, size, view_proj);
+             let (depth, depth_size) = match &scaled {
+                 Some((_, depth)) => (depth, self.world_post.size().unwrap_or(size)),
+                 None => (&self.depth, size),
+diff --git a/crates/horizon-client-render/src/gfx/lod.rs b/crates/horizon-client-render/src/gfx/lod.rs
+index b7824db..c1116dd 100644
+--- a/crates/horizon-client-render/src/gfx/lod.rs
++++ b/crates/horizon-client-render/src/gfx/lod.rs
+@@ -153,6 +153,10 @@ pub(super) struct Visible {
+ }
+ 
+ impl Tile {
++    pub(super) fn caustica_visible(&self) -> bool { self.shown.is_some() }
++
++    pub(super) fn caustica_uses_previous(&self) -> bool { self.previous.is_some() }
++
+     /// The mesh drawn this frame: the previous one while it stands in.
+     pub fn drawn(&self) -> &SectionGpu {
+         self.previous.as_ref().map_or(&self.mesh, |(mesh, _)| mesh)
+diff --git a/crates/horizon-client/src/game/loading_window.rs b/crates/horizon-client/src/game/loading_window.rs
+index 1a1ad76..c0a0450 100644
+--- a/crates/horizon-client/src/game/loading_window.rs
++++ b/crates/horizon-client/src/game/loading_window.rs
+@@ -78,6 +78,8 @@ pub(super) fn build_renderer(
+         shader_pack.linear,
+         shader_pack.hdr_float,
+     ))?;
++    #[cfg(not(target_os = "macos"))]
++    renderer.configure_caustica(assets, (&atlas_pixels, atlas.width, atlas.height));
+     renderer.hud.sprite_animations = atlas
+         .sprite_animations
+         .iter()
+diff --git a/crates/horizon-hdr/Cargo.toml b/crates/horizon-hdr/Cargo.toml
+index bd16669..040fd64 100644
+--- a/crates/horizon-hdr/Cargo.toml
++++ b/crates/horizon-hdr/Cargo.toml
+@@ -12,6 +12,8 @@ wgpu = { version = "30.0.1", default-features = false, features = ["vulkan"] }
+ [target.'cfg(not(target_os = "macos"))'.dependencies]
+ # The version wgpu-hal already uses.
+ ash = { version = "0.38", default-features = false }
++caustica-horizon-core = { path = "../../caustica/horizon-native/core" }
++caustica-horizon-vulkan = { path = "../../caustica/horizon-native/backend" }
+ 
+ [target.'cfg(target_os = "linux")'.dependencies]
+ # The versions winit already uses, with the color-management protocol (staging).
+diff --git a/crates/horizon-hdr/src/lib.rs b/crates/horizon-hdr/src/lib.rs
+index 4f7d737..38e298d 100644
+--- a/crates/horizon-hdr/src/lib.rs
++++ b/crates/horizon-hdr/src/lib.rs
+@@ -6,6 +6,9 @@
+ #[cfg(target_os = "linux")]
+ pub mod wayland;
+ 
++#[cfg(not(target_os = "macos"))]
++pub mod caustica;
++
+ /// Opens a Vulkan device with `VK_EXT_hdr_metadata` too, when the GPU offers
+ /// it, so [`set_metadata`] can tell the compositor the real peak brightness.
+ /// `None` leaves opening to wgpu.

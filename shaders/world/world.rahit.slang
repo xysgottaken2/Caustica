@@ -251,6 +251,19 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
     uint bucket = GeometryIndex();
     uint tri = pid + sec.triBase[bucket];
 
+#ifdef CAUSTICA_HORIZON
+    TerrainPrim horizonPrim = ConstPtr<TerrainPrim>(sec.primAddr)[tri];
+    bool nativeLod = (horizonPrim.flags & TERRAIN_PRIM_HORIZON_LOD) != 0u;
+    if (nativeLod && vanillaRtSectionReady(WorldRayOrigin() + WorldRayDirection() * RayTCurrent())) {
+        IgnoreHit();
+        return;
+    }
+    if (bucket == BUCKET_SOLID || (bucket == BUCKET_TRANSLUCENT
+            && (RayFlags() & RAY_FLAG_SKIP_CLOSEST_HIT_SHADER) == 0u)) {
+        return;
+    }
+#endif
+
     // Water radiance rays use a closest-hit-only SBT record. Shadow rays run this record: tint sunlight by
     // the biome water color, then keep walking so submerged terrain is lit by colored transmission.
     if (bucket == BUCKET_WATER) {
@@ -294,6 +307,12 @@ void main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attr) 
     // bucket's triangle base to index the section's packed corner-UV array (3 UVs per triangle).
     ConstPtr<float2> uvs = ConstPtr<float2>(sec.uvAddr);
     float2 uv = bary.x * uvs[3u * tri + 0u] + bary.y * uvs[3u * tri + 1u] + bary.z * uvs[3u * tri + 2u];
+#ifdef CAUSTICA_HORIZON
+    if (nativeLod) {
+        float4 rect = ConstPtr<MaterialHeader>(pc.materialTableAddr)[horizonPrim.materialId].albedoUv;
+        uv = rect.xy + frac((uv - rect.xy) * rect.zw) / rect.zw;
+    }
+#endif
     if (blockAlbedoAtlas.SampleLevel(uv, 0.0).a < ALPHA_CUTOFF) {
         IgnoreHit();
     }
