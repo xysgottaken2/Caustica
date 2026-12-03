@@ -2,7 +2,7 @@
 
 use std::{
     ffi::{OsStr, c_void},
-    path::{Path, PathBuf},
+    path::PathBuf,
     ptr::NonNull,
 };
 
@@ -203,7 +203,7 @@ impl Upscaler {
                         },
                         "DLSS Quality resolution",
                     )?;
-                    let [w, h] = size;
+                    let (w, h) = (input_width[0], input_height[0]);
                     NonNull::new(unsafe {
                         (library.create_dlssd)(command, w, h, width, height, 2, 1 | 2 | 8 | 64, 0)
                     })

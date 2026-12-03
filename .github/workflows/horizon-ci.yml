@@ -68,12 +68,12 @@ jobs:
           rustup default 1.99.1
       - name: Build mixin compiler
         run: cargo build --manifest-path mixin-tool/Cargo.toml --locked -p horizon-mixins-cli
-      - name: Apply native mod to pinned Horizon
+      - name: Stage Vulkan and frame integration
         run: |
           echo 'd2721c2de919d181eaaef2fe58bdc02b9e436e7a' > horizon-source/.horizon-revision
-          mixin-tool/target/debug/horizon-mixins apply --workspace horizon-source --mods horizon-native/mixins --out horizon-staged
-      - name: Stage Vulkan device support
-        run: python3 horizon-native/stage_vulkan.py horizon-staged
+          python3 horizon-native/stage_vulkan.py horizon-source
+      - name: Apply native terrain and LOD hooks
+        run: mixin-tool/target/debug/horizon-mixins apply --workspace horizon-source --mods horizon-native/mixins --out horizon-staged
       - name: Typecheck patched Horizon client
         run: cargo check --manifest-path horizon-staged/Cargo.toml -p horizon-client --no-default-features --locked
 

@@ -56,6 +56,9 @@ pub struct AtlasInput<'a> {
     pub sprites: &'a [u8],
     pub sprite_size: u32,
     pub names: Vec<Option<&'a str>>,
+    pub normals: &'a [u8],
+    pub specular: &'a [u8],
+    pub pbr_size: u32,
     pub rgba: &'a [u8],
     pub extent: [u32; 2],
 }
@@ -107,11 +110,17 @@ impl LiveRenderer {
         let omm = extensions.contains(&ext::opacity_micromap::NAME);
         drop(hal);
         let memory = unsafe { instance.get_physical_device_memory_properties(physical) };
-        let pipeline = unsafe {
+        let mut pipeline = unsafe {
             RayPipeline::new(&instance, physical, &raw, &shader_dir, 512, ser, omm, true)
         }?;
         let display = unsafe { Compute::new(&raw, &shader_dir, "display.comp.spv", 4, 32) }?;
         let atlas = material::Atlas::new(device, queue, &raw, input)?;
+        let entity_atlas = sampled(&atlas.celestial_view, atlas.sampler)?;
+        unsafe { pipeline.write_texture(0, 0, &entity_atlas) };
+        for (i, (_, view)) in atlas.pages.iter().enumerate() {
+            let binding = sampled(view, atlas.sampler)?;
+            unsafe { pipeline.write_texture(i as u32 + 1, 0, &binding) };
+        }
         let materials = upload(
             &raw,
             &memory,
@@ -224,6 +233,12 @@ impl LiveRenderer {
                 .chain(
                     [&self.atlas.albedo, &self.atlas.celestial]
                         .map(|image| transition(image, wgpu::TextureUses::RESOURCE)),
+                )
+                .chain(
+                    self.atlas
+                        .pages
+                        .iter()
+                        .map(|(image, _)| transition(image, wgpu::TextureUses::RESOURCE)),
                 ),
         );
         let raw_views = view_handles(&targets.views)?;
@@ -785,6 +800,8 @@ fn world_push(frame: &Frame, previous: Option<&Frame>, origin: [i64; 3], serial:
         0.,
     ];
     world.water_opacity = [0., 1., 1., 7.];
+    world.feature_flags = 1 | 8 | 16 | 128;
+    world.parallax_params = [0.04, 32.0, 0.0, 32.0];
     world.hand_light = [
         world.cam_offset[0],
         world.cam_offset[1] - 0.2,

@@ -138,7 +138,7 @@ mod tests {
     #[test]
     fn far_mesh_keeps_repeat_count_and_bucket_offsets() {
         let quad = |layer| {
-            (0..4).map(|i| RawVertex {
+            (0..4).map(move |i| RawVertex {
                 position: [[0., 0., 0.], [1., 0., 0.], [1., 1., 0.], [0., 1., 0.]][i],
                 uv_fixed: [[0, 0], [128, 0], [128, 128], [0, 128]][i],
                 layer,
