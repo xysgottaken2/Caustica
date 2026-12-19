@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.comfyfluffy.caustica.rt.accel.RtAccel;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -341,8 +342,9 @@ public final class RtEntityCapture implements VertexConsumer {
             pose.transformPosition(p.x(), p.y(), p.z(), scratch);
             long uv = quad.packedUV(i);
             qx[n] = scratch.x; qy[n] = scratch.y; qz[n] = scratch.z;
-            qu[n] = Float.intBitsToFloat((int) (uv >>> 32));
-            qv[n] = Float.intBitsToFloat((int) uv);
+            // UVPair's layout flipped in 26.4 (v now in the high 32 bits) — unpack via the accessors.
+            qu[n] = UVPair.unpackU(uv);
+            qv[n] = UVPair.unpackV(uv);
             qnx[n] = 0f; qny[n] = 0f; qnz[n] = 0f; // no authored normal → emitQuad falls back to geometric
             qcol[n] = color;
             if (++n == 4) {
