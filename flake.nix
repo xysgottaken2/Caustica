@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     dlssSdk = {
-      url = "github:NVIDIA/DLSS/v310.7.0";
+      url = "github:NVIDIA/DLSS/v310.9.16";
       flake = false;
     };
   };

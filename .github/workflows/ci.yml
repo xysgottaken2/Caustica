@@ -44,7 +44,7 @@ on:
         default: true
 
 env:
-  DLSS_SDK_REF: v310.7.0
+  DLSS_SDK_REF: v310.9.16
   DLSS_SDK_PATH: third_party/DLSS
   FFX_SDK_REF: v1.1.4
   FFX_SDK_PATH: third_party/FidelityFX-SDK
