@@ -195,7 +195,7 @@ fn cosine_hemisphere(n: vec3<f32>, r1: f32, r2: f32) -> vec3<f32> {
     let phi = TAU * r1;
     let a = sqrt(r2);
     let local = vec3<f32>(cos(phi) * a, sin(phi) * a, sqrt(max(0.0, 1.0 - r2)));
-    var up = abs(n.z) < 0.999 ? vec3<f32>(0.0, 0.0, 1.0) : vec3<f32>(1.0, 0.0, 0.0);
+    let up = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), abs(n.z) < 0.999);
     let t = normalize(cross(up, n));
     let b = cross(n, t);
     return normalize(t * local.x + b * local.y + n * local.z);

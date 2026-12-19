@@ -37,7 +37,7 @@ fn post(input: PostInput) -> vec4<f32> {
     var trans = 1.0;
     var inscatter = vec3<f32>(0.0);
 
-    let b0 = fog_density * (want_haze ? (0.35 + underwater_haze_strength) : 1.0);
+    let b0 = fog_density * select(1.0, 0.35 + underwater_haze_strength, want_haze);
     if b0 <= 0.0001 {
         return scene;
     }

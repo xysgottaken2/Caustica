@@ -27,7 +27,7 @@ fn sky(input: SkyInput) -> vec4<f32> {
             let radius = radians(max(0.05, sun_radius));
             let core = 1.0 - smoothstep(radius * 0.75, radius, ang);
             let limb = 1.0 - smoothstep(radius, radius * 3.5, ang);
-            let weather = weather_lighting ? (1.0 - 0.7 * weather_dim()) : 1.0;
+            let weather = select(1.0, 1.0 - 0.7 * weather_dim(), weather_lighting);
             c = c + vec3<f32>(1.0, 0.95, 0.82) * core * 14.0 * weather;
             c = c + sun_color() * limb * limb * 1.6 * weather;
         }
