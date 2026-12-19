@@ -10,7 +10,7 @@ fn post(input: PostInput) -> vec4<f32> {
     for (var k = 0; k < taps; k = k + 1) {
         let u = (f32(stripe) + fract(f32(k) * 0.618 + 0.5)) / 16.0;
         let v = (f32(k) + 0.5) / f32(taps);
-        let c = textureSample(input.color, linear_sampler, vec2<f32>(u, v)).rgb;
+        let c = textureSample(previous, linear_sampler, vec2<f32>(u, v)).rgb;
         let l = max(luminance(max(c, vec3<f32>(0.0))), 1e-5);
         sum = sum + log2(l);
     }

@@ -3,10 +3,10 @@
 
 fn post(input: PostInput) -> vec4<f32> {
     // Karis-style partial average over four taps to tame fireflies.
-    var c0 = textureSample(input.color, linear_sampler, input.uv + vec2<f32>(0.5, 0.5) / frame.resolution).rgb;
-    var c1 = textureSample(input.color, linear_sampler, input.uv + vec2<f32>(-0.5, 0.5) / frame.resolution).rgb;
-    var c2 = textureSample(input.color, linear_sampler, input.uv + vec2<f32>(0.5, -0.5) / frame.resolution).rgb;
-    var c3 = textureSample(input.color, linear_sampler, input.uv + vec2<f32>(-0.5, -0.5) / frame.resolution).rgb;
+    var c0 = textureSample(previous, linear_sampler, input.uv + vec2<f32>(0.5, 0.5) / frame.resolution).rgb;
+    var c1 = textureSample(previous, linear_sampler, input.uv + vec2<f32>(-0.5, 0.5) / frame.resolution).rgb;
+    var c2 = textureSample(previous, linear_sampler, input.uv + vec2<f32>(0.5, -0.5) / frame.resolution).rgb;
+    var c3 = textureSample(previous, linear_sampler, input.uv + vec2<f32>(-0.5, -0.5) / frame.resolution).rgb;
     if bloom_quality >= 2u {
         // High/Ultra: Karis anti-firefly weights.
         let w0 = 1.0 / (1.0 + luminance(c0));

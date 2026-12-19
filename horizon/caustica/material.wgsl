@@ -12,7 +12,7 @@ struct Pbr {
 }
 
 // Parallax occlusion mapping: march the height map along the view ray.
-fn caustica_pom(uv_in: vec2<f32>, n: vec3<f32>, t: vec3<f32>, pos: vec3<f32>, displaced: f32) -> vec2<f32> {
+fn caustica_pom(uv_in: vec2<f32>, n: vec3<f32>, t: vec4<f32>, pos: vec3<f32>, displaced: f32) -> vec2<f32> {
     if !parallax || !block_pbr_maps() {
         return uv_in;
     }

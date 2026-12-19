@@ -206,11 +206,9 @@ fn post(input: PostInput) -> vec4<f32> {
 
     var color = total / f32(samples);
     color = max(color, vec3<f32>(0.0));
-    if any(isNaN(color)) {
+    if any(color != color) {
         color = vec3<f32>(0.0);
     }
-    if any(isInfinite(color)) {
-        color = vec3<f32>(0.0);
-    }
+    color = min(color, vec3<f32>(65000.0));
     return vec4<f32>(color, 1.0);
 }

@@ -40,7 +40,7 @@ fn post(input: PostInput) -> vec4<f32> {
         let a = fi * 2.39996323;
         let rr = sqrt((fi + 0.5) / 16.0);
         let o = vec2<f32>(cos(a), sin(a)) * rr * px;
-        let c = textureSample(input.color, linear_sampler, input.uv + o).rgb;
+        let c = textureSample(previous, linear_sampler, input.uv + o).rgb;
         // Weight so in-focus neighbours do not bleed out.
         let w = 1.0;
         sum = sum + c * w;

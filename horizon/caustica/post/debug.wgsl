@@ -40,7 +40,7 @@ fn post(input: PostInput) -> vec4<f32> {
                 uv_p = vec2<f32>(uv_p.x * 0.5 + 0.5, 0.5 - uv_p.y * 0.5);
                 delta = uv_p - input.uv;
             }
-            dbg = vec3<f32>(clamp(0.5 + delta * 20.0, 0.0, 1.0), 0.5);
+            dbg = vec3<f32>(clamp(vec2<f32>(0.5) + delta * 20.0, vec2<f32>(0.0), vec2<f32>(1.0)), 0.5);
         }
         case 6: { // specular albedo (the reflectance the surface carries)
             dbg = select(vec3<f32>(0.0), vec3<f32>(surf.reflectance), surf.present);
@@ -55,7 +55,7 @@ fn post(input: PostInput) -> vec4<f32> {
             var uv_p = p.xy / max(abs(p.w), 1e-6) * sign(p.w) + frame.previous_jitter;
             uv_p = vec2<f32>(uv_p.x * 0.5 + 0.5, 0.5 - uv_p.y * 0.5);
             let delta = uv_p - input.uv;
-            dbg = vec3<f32>(clamp(0.5 + delta * 20.0, 0.0, 1.0), 0.5, 1.0);
+            dbg = vec3<f32>(clamp(vec2<f32>(0.5) + delta * 20.0, vec2<f32>(0.0), vec2<f32>(1.0)), 0.5, 1.0);
         }
         case 8: { // emission mask (where the surface gives light off)
             let e = surf.emission;
