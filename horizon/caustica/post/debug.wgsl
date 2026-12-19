@@ -1,8 +1,9 @@
 // Debug views, numbering the same buffers Caustica's Debug View option shows:
 // 1 normals, 2 albedo, 3 depth, 4 roughness, 5 motion, 6 specular albedo,
 // 7 specular motion, 8 emission mask, 9 emission source, 10-12 denoiser
-// statistics, 13 the SHaRC cache. The pass only runs while debug_view != 0;
-// views 2, 6, 8 and 9 need the packed surface/albedo targets of a newer Nightly.
+// statistics, 13 the SHaRC cache, plus 14 the renderer status the shadows and
+// the tracer live on. The pass only runs while debug_view != 0; views 2, 6, 8
+// and 9 need the packed surface/albedo targets of a newer Nightly.
 
 fn post(input: PostInput) -> vec4<f32> {
     let view = debug_view;
@@ -110,6 +111,19 @@ fn post(input: PostInput) -> vec4<f32> {
                 } else {
                     dbg = vec3<f32>(1.0, 0.0, 0.0); // miss
                 }
+            }
+        }
+        case 14: { // renderer status: what the tracer and the shadows live on
+            // Red: no ray scene this frame, so the tracer falls back to the
+            // raster picture (no path-traced light or shadows at all).
+            // Yellow: the ray scene is there but the shadow map is not.
+            // Green: both are there; missing shadows are this pack's bug.
+            if frame.has_ray_tracing == 0u {
+                dbg = vec3<f32>(1.0, 0.0, 0.0);
+            } else if frame.has_shadow == 0u {
+                dbg = vec3<f32>(1.0, 1.0, 0.0);
+            } else {
+                dbg = vec3<f32>(0.0, 1.0, 0.0);
             }
         }
         default: {

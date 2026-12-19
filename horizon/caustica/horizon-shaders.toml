@@ -418,11 +418,11 @@ default = true
 [[options]]
 id = "debug_view"
 name = "Debug view"
-description = "Visualize an intermediate ray-tracing buffer instead of the final image."
+description = "Visualize an intermediate buffer: 1-13 buffers, 14 renderer status (red: no ray scene, yellow: no shadow map, green: both)."
 type = "int"
 default = 0
 min = 0
-max = 13
+max = 14
 
 # ---- Lighting
 
