@@ -12,6 +12,7 @@ import java.util.Locale;
 import dev.comfyfluffy.caustica.client.gui.RtSharcOptionsScreen;
 import dev.comfyfluffy.caustica.compat.DistantHorizonsCompat;
 import dev.comfyfluffy.caustica.compat.VoxyCompat;
+import dev.comfyfluffy.caustica.rt.RtDenoiserMode;
 import dev.comfyfluffy.caustica.rt.RtSharc;
 import dev.comfyfluffy.caustica.rt.terrain.RtDistantHorizonsTerrain;
 import dev.comfyfluffy.caustica.rt.terrain.RtTerrain;
@@ -69,14 +70,15 @@ public final class RtVideoOptions {
      * slider (DLSS modes today, FSR modes once that backend lands) and, via
      * {@link #frameGenerationButton()}, the Frame Generation toggle — are derived from the currently
      * selected upscaler; {@code upscalerChanged} reopens the screen so they switch together with it.
-     * (The old standalone "Denoising Filter" toggle folded into the selector: Off is exactly the raw
-     * full-resolution view the toggle used to select.)
+     * A separate denoiser selector chooses DLSS RR, AVSGF, SVGF or BMFR; the selected denoiser is
+     * independent of FSR/XeSS upscaling and determines whether the trace needs temporal history.
      */
     public static OptionInstance<?>[] qualityOptions(Runnable upscalerChanged) {
         List<OptionInstance<?>> options = new ArrayList<>();
         options.add(spp());
         options.add(maxBounces());
         options.add(upscaler(upscalerChanged));
+        options.add(denoiserMode(upscalerChanged));
         String mode = RtUpscalerSupport.currentUpscalerMode();
         if (RtUpscalerSupport.MODE_DLSS.equals(mode)) {
             options.add(dlssQuality());
@@ -85,16 +87,6 @@ public final class RtVideoOptions {
             options.add(fsrQuality());
         } else if (RtUpscalerSupport.MODE_XESS.equals(mode)) {
             options.add(xessQuality());
-        }
-        // Denoiser rows, for every path except DLSS (Ray Reconstruction denoises internally, so it
-        // owns the slot and neither row would do anything).
-        //
-        // The built-in SVGF is the only denoiser offered. REBLUR is no longer exposed: it kept its
-        // own temporal history inside the library, so the reprojection fixes that cleaned up the
-        // built-in path could not reach it, and it stayed blobby where SVGF is now stable. The
-        // integration is left in the tree (the CI still builds the shim) but nothing turns it on.
-        if (!RtUpscalerSupport.MODE_DLSS.equals(mode)) {
-            options.add(svgfDenoiser());
         }
         options.add(omm());
         options.add(ommSubdivision());
@@ -102,28 +94,23 @@ public final class RtVideoOptions {
     }
 
     /**
-     * The upscaling sub-screen's rows: the same selector that heads the Quality section, then every
-     * knob of the selected backend — DLSS Ray Reconstruction gets quality, model preset and its
-     * denoise filter; FSR 3 / XeSS get their quality slider and the built-in denoiser. Changing the
-     * selector reopens the sub-screen (the qualityOptions pattern), so the rows below it always
-     * match the active backend.
+     * The upscaling sub-screen's rows: backend controls and the independent denoiser selector.
+     * DLSS Ray Reconstruction exposes its quality and model preset; FSR 3 / XeSS expose their
+     * quality controls. Changing either selector reopens the sub-screen so the backend-specific
+     * quality rows stay in sync with the current selections.
      */
     public static OptionInstance<?>[] upscalingOptions(Runnable upscalerChanged) {
         List<OptionInstance<?>> options = new ArrayList<>();
         options.add(upscaler(upscalerChanged));
+        options.add(denoiserMode(upscalerChanged));
         String mode = RtUpscalerSupport.currentUpscalerMode();
         if (RtUpscalerSupport.MODE_DLSS.equals(mode)) {
             options.add(dlssQuality());
             options.add(dlssPreset());
-            options.add(denoiser());
         } else if (RtUpscalerSupport.MODE_FSR3.equals(mode)) {
             options.add(fsrQuality());
-            options.add(svgfDenoiser());
         } else if (RtUpscalerSupport.MODE_XESS.equals(mode)) {
             options.add(xessQuality());
-            options.add(svgfDenoiser());
-        } else {
-            options.add(svgfDenoiser());
         }
         return options.toArray(OptionInstance<?>[]::new);
     }
@@ -1407,14 +1394,27 @@ public final class RtVideoOptions {
             position -> setting.set(DLSS_PRESET_ORDER.get(position)));
     }
 
-    /**
-     * The upscaler selector: Off (native-resolution trace) / DLSS (Ray Reconstruction denoise + upscale),
-     * plus FSR 3 once its backend reports available (see {@code RtUpscalerSupport.fsrUpscalingAvailable}).
-     * Selection maps onto the existing backend switches ({@code dlss-rr.enabled} / {@code fsr.enabled})
-     * rather than a new setting, so every renderer-side check keeps one source of truth, and the screen
-     * rebuilds through {@code onChanged} so the quality slider and Frame Generation toggle switch together
-     * with the selected upscaler.
-     */
+    private static final List<String> DENOISER_MODES = List.of("dlss_rr", "avsgf", "svgf", "bmfr");
+
+    /** The explicit denoiser selection. Selecting DLSS RR also activates its mutually exclusive upscaler. */
+    private static OptionInstance<String> denoiserMode(Runnable onChanged) {
+        String initial = RtDenoiserMode.selected().configValue();
+        if (!DENOISER_MODES.contains(initial)) {
+            initial = "svgf";
+        }
+        return new OptionInstance<>(
+                "caustica.options.rt.denoiserMode",
+                OptionInstance.cachedConstantTooltip(Component.translatable("caustica.options.rt.denoiserMode.tooltip")),
+                (caption, value) -> Component.translatable("caustica.options.rt.denoiserMode." + value),
+                new OptionInstance.Enum<>(DENOISER_MODES, Codec.STRING),
+                initial,
+                value -> {
+                    RtUpscalerSupport.applyDenoiserMode(value);
+                    onChanged.run();
+                });
+    }
+
+    /** Applies the selected reconstruction/upscaler path and rebuilds the dependent option rows. */
     private static OptionInstance<String> upscaler(Runnable onChanged) {
         List<String> values = RtUpscalerSupport.upscalerValues();
         String initial = RtUpscalerSupport.currentUpscalerMode();

@@ -69,6 +69,7 @@ import dev.comfyfluffy.caustica.rt.pipeline.RtBloomPipeline;
 import dev.comfyfluffy.caustica.rt.pipeline.RtDisplayPipeline;
 import dev.comfyfluffy.caustica.rt.pipeline.RtDofPipeline;
 import dev.comfyfluffy.caustica.rt.pipeline.RtDlssFg;
+import dev.comfyfluffy.caustica.rt.pipeline.RtBmfrDenoiser;
 import dev.comfyfluffy.caustica.rt.pipeline.RtDlssRr;
 import dev.comfyfluffy.caustica.rt.pipeline.RtFsrFrameGen;
 import dev.comfyfluffy.caustica.rt.pipeline.RtFsrUpscaler;
@@ -731,6 +732,9 @@ public final class RtComposite {
     private double svgfPrevCamY;
     private double svgfPrevCamZ;
     private RtSvgfDenoiser svgfDenoiser;
+    private RtImage bmfrOutput;
+    private RtBmfrDenoiser bmfrDenoiser;
+    private boolean renderSizeBmfrEnabled;
     /** Sky-mask pass over FSR FG's generated frames (see RtFgSkyMaskPipeline); created lazily. */
     private RtFgSkyMaskPipeline fgSkyMaskPipeline;
     private boolean renderSizeSvgfEnabled;
@@ -1297,6 +1301,10 @@ public final class RtComposite {
             svgfPrevNormal.destroy();
             svgfPrevNormal = null;
         }
+        if (bmfrOutput != null) {
+            bmfrOutput.destroy();
+            bmfrOutput = null;
+        }
         if (nrdDiffOut != null) {
             nrdDiffOut.destroy();
             nrdDiffOut = null;
@@ -1407,8 +1415,12 @@ public final class RtComposite {
         // a failure, the slot goes back to SVGF, so SVGF's targets have to exist. Keying the
         // allocation on the option alone left BOTH denoisers inert on a failure, which is why
         // toggling NRD appeared to do nothing at all.
+        RtDenoiserMode denoiserMode = RtDenoiserMode.selected();
         boolean nrdEnabled = !rrEnabled && RtNrdDenoiser.active();
-        boolean svgfEnabled = !rrEnabled && !nrdEnabled && CausticaConfig.Rt.Denoise.ENABLED.value();
+        boolean svgfEnabled = !rrEnabled && !nrdEnabled && CausticaConfig.Rt.Denoise.ENABLED.value()
+                && (denoiserMode.usesTemporalVarianceFilter() || denoiserMode == RtDenoiserMode.BMFR);
+        boolean bmfrEnabled = !rrEnabled && !nrdEnabled && CausticaConfig.Rt.Denoise.ENABLED.value()
+                && denoiserMode == RtDenoiserMode.BMFR;
         if (output != null && continuationQueue != null
                 && displayImage != null && hdrDisplayImage != null && rrOutput != null && exposure.ready()
                 && displayW == width && displayH == height
@@ -1416,7 +1428,8 @@ public final class RtComposite {
                 && renderSizeFsrEnabled == fsrEnabled && renderSizeFsrQuality == fsrQuality
                 && renderSizeXessEnabled == xessEnabled && renderSizeXessQuality == xessQuality
                 && renderSizeSvgfEnabled == svgfEnabled
-                && renderSizeNrdEnabled == nrdEnabled) {
+                && renderSizeNrdEnabled == nrdEnabled
+                && renderSizeBmfrEnabled == bmfrEnabled) {
             syncRestirResources(ctx);
             return;
         }
@@ -1474,6 +1487,7 @@ public final class RtComposite {
         renderSizeXessQuality = xessQuality;
         renderSizeSvgfEnabled = svgfEnabled;
         renderSizeNrdEnabled = nrdEnabled;
+        renderSizeBmfrEnabled = bmfrEnabled;
 
         // RT traces into an HDR (R16G16B16A16_SFLOAT) target so radiance > 1 survives to the display
         // mapping seam. displayImage stays R8G8B8A8 to match the main target it is copied into
@@ -1502,6 +1516,15 @@ public final class RtComposite {
         gViewZ = ctx.createStorageImage(renderW, renderH, VK10.VK_FORMAT_R32_SFLOAT, "nrd viewZ " + renderW + "x" + renderH);
         gNrdDiff = ctx.createStorageImage(renderW, renderH, VK10.VK_FORMAT_R16G16B16A16_SFLOAT, "nrd diffuse radiance+hitdist " + renderW + "x" + renderH);
         gNrdSpec = ctx.createStorageImage(renderW, renderH, VK10.VK_FORMAT_R16G16B16A16_SFLOAT, "nrd specular radiance+hitdist " + renderW + "x" + renderH);
+        if (bmfrEnabled) {
+            bmfrOutput = ctx.createStorageImage(renderW, renderH, VK10.VK_FORMAT_R16G16B16A16_SFLOAT,
+                    "BMFR output " + renderW + "x" + renderH);
+            if (bmfrDenoiser == null) {
+                bmfrDenoiser = RtBmfrDenoiser.create(ctx);
+            } else {
+                bmfrDenoiser.invalidateBindings();
+            }
+        }
         // SVGF working set: colour/frame-count history, luminance moments, and the à-trous
         // ping-pong (whose alpha carries variance), plus copies of last frame's depth/normal guides
         // so the reprojection can validate history against the geometry it came from.
@@ -1630,8 +1653,14 @@ public final class RtComposite {
             // They exist because four rounds of fixes reasoned from the source produced no visible
             // change for the user; the filter's state has to be measured in the actual frame.
             boolean svgfDebugView = debugView >= SVGF_DEBUG_FIRST && debugView <= SVGF_DEBUG_LAST;
+            RtDenoiserMode selectedDenoiser = RtDenoiserMode.selected();
             boolean svgfPath = !rrPath && CausticaConfig.Rt.Denoise.ENABLED.value()
+                    && (selectedDenoiser.usesTemporalVarianceFilter()
+                    || selectedDenoiser == RtDenoiserMode.BMFR)
                     && (debugView == 0 || svgfDebugView);
+            boolean svgfSpatialPath = selectedDenoiser.usesTemporalVarianceFilter();
+            boolean bmfrPath = !rrPath && CausticaConfig.Rt.Denoise.ENABLED.value()
+                    && selectedDenoiser == RtDenoiserMode.BMFR && debugView == 0;
             float jitterX = 0f;
             float jitterY = 0f;
             if (rrPath) {
@@ -2035,7 +2064,6 @@ public final class RtComposite {
 
             // Whatever the upscale stage will read. The denoisers replace the raw trace here.
             RtImage upscaleSource = denoisedSource != null ? denoisedSource : output;
-
             // ---- SVGF: the renderer's own denoiser (temporal reprojection with luminance moments,
             // then a variance-guided à-trous cascade). Runs on every non-DLSS path unless NRD took
             // the slot. Its temporal stage integrates the jitter sequence, so — exactly like the
@@ -2101,6 +2129,7 @@ public final class RtComposite {
                             svgfReset, SVGF_MAX_FRAMES, svgfCamForwardDelta);
                     VulkanCommandEncoder.memoryBarrier(cmd, stack); // reprojection visible to the wavelet
 
+                    if (svgfSpatialPath) {
                     // À-trous cascade with doubling tap spacing. The first iteration's output is
                     // what feeds next frame's temporal history (SVGF's own choice: the raw
                     // accumulation is noisier and converges more slowly, while feeding back the
@@ -2119,7 +2148,8 @@ public final class RtComposite {
                                 src.view, dst.view, gViewZ.view, gNormal.view, momentsOut.view,
                                 gAlbedo.view,
                                 SVGF_PHI_LUMINANCE, SVGF_PHI_NORMAL, SVGF_PHI_DEPTH,
-                                extraSkySmooth, lastPass, svgfDebugView ? debugView : 0);
+                                extraSkySmooth, lastPass, svgfDebugView ? debugView : 0,
+                                selectedDenoiser == RtDenoiserMode.AVSGF);
                         VulkanCommandEncoder.memoryBarrier(cmd, stack);
                         if (pass == RtSvgfDenoiser.HISTORY_FEEDBACK_PASS) {
                             // Copy this iteration's colour into the history the next frame reads.
@@ -2134,6 +2164,13 @@ public final class RtComposite {
                         dst = swap;
                     }
                     upscaleSource = src; // the last iteration wrote here before the final swap
+                    } else {
+                        // BMFR keeps the unfiltered temporal estimate as its history input, then
+                        // applies its separate blockwise polynomial reconstruction below.
+                        copyImage(cmd, stack, svgfFilterPing, historyOut);
+                        VulkanCommandEncoder.memoryBarrier(cmd, stack);
+                        upscaleSource = svgfFilterPing;
+                    }
 
                     // Snapshot this frame's depth/normal guides: next frame's reprojection validates
                     // its history against the geometry that produced it, which is what lets it
@@ -2149,6 +2186,17 @@ public final class RtComposite {
                 svgfPrevCamX = camX;
                 svgfPrevCamY = camY;
                 svgfPrevCamZ = camZ;
+            }
+            if (bmfrPath && !nrdDone && bmfrDenoiser != null && bmfrOutput != null) {
+                VulkanCommandEncoder.memoryBarrier(cmd, stack);
+                try (RtDebugLabels.Scope ignored = RtDebugLabels.scope(ctx, cmd, "BMFR denoise");
+                     RtFrameStats.Scope ignoredStats = RtFrameStats.FRAME.stage("frame.bmfr")) {
+                    bmfrDenoiser.setImages(upscaleSource.view, bmfrOutput.view, gViewZ.view,
+                            gNormal.view, gAlbedo.view);
+                    bmfrDenoiser.dispatch(cmd, renderW, renderH);
+                    VulkanCommandEncoder.memoryBarrier(cmd, stack);
+                    upscaleSource = bmfrOutput;
+                }
             }
             if (!rrDone && fsrPath && RtFsrUpscaler.INSTANCE.ensureFeature(displayW, displayH)) {
                 try (RtDebugLabels.Scope ignored = RtDebugLabels.scope(ctx, cmd, "FSR upscale");
@@ -2999,6 +3047,10 @@ public final class RtComposite {
         if (svgfDenoiser != null) {
             svgfDenoiser.destroy();
             svgfDenoiser = null;
+        }
+        if (bmfrDenoiser != null) {
+            bmfrDenoiser.destroy();
+            bmfrDenoiser = null;
         }
         if (fgSkyMaskPipeline != null) {
             fgSkyMaskPipeline.destroy();

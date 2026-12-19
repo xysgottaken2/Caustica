@@ -50,6 +50,7 @@ layout(push_constant) uniform Push {
     // deduced. Unlike the guide debug views (pc.debugView in the tracer) these run with the
     // denoiser ENABLED, which is the whole point -- the guide views disable it.
     int debugMode;
+    int adaptiveMode; // AVSGF: tighten the edge-stop as temporal confidence grows
 } pc;
 
 const float DENOISING_RANGE = 500000.0;
@@ -165,6 +166,13 @@ void main() {
     // moment anything shortened the history. The prefiltered guide above is the correct fix for a
     // too-wide sigma, because it removes the noise from the DECISION rather than from the kernel.
     sigmaL = max(sigmaL, SIGMA_LUMINANCE_MIN_RELATIVE * (lc + SIGMA_LUMINANCE_FLOOR));
+    if (pc.adaptiveMode != 0) {
+        // Adaptive variance-guided mode: a short, uncertain history gets a wider reconstruction
+        // kernel; as the geometry-validated temporal estimate converges, the edge-stop tightens
+        // rather than continuing to blur detail at a fixed SVGF scale.
+        float temporalConfidence = clamp((imageLoad(moments, pix).z - 1.0) / 15.0, 0.0, 1.0);
+        sigmaL *= mix(1.35, 0.72, temporalConfidence);
+    }
     // NOTE: no extra widening for short history. The variance handed to this pass is already a
     // spatial estimate scaled up by 4/frames in that regime, and multiplying it again pushed sigma
     // to ~5.7 against a signal level of 0.3 -- every neighbour weighted ~0.99, i.e. a plain box

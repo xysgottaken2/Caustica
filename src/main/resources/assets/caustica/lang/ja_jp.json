@@ -410,5 +410,11 @@
 	"caustica.options.value.millimetres": "%s mm",
 	"caustica.options.value.pixels": "%s ピクセル",
 	"caustica.options.value.microseconds": "%s マイクロ秒",
-	"caustica.options.value.nits": "%s ニト"
+	"caustica.options.value.nits": "%s ニト",
+	"caustica.options.rt.denoiserMode": "デノイザー",
+	"caustica.options.rt.denoiserMode.tooltip": "レイ再構成または空間・時間デノイザーを選択します。AVSGF は履歴の収束に応じて分散ガイドフィルターを調整し、SVGF は固定スケジュールを使用します。BMFR は深度と法線をガイドにブロック単位の多項式放射輝度特徴を回帰します。",
+	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
+	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
+	"caustica.options.rt.denoiserMode.svgf": "SVGF",
+	"caustica.options.rt.denoiserMode.bmfr": "BMFR"
 }

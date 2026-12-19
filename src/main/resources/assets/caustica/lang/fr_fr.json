@@ -410,5 +410,11 @@
 	"caustica.options.value.millimetres": "%s mm",
 	"caustica.options.value.pixels": "%s px",
 	"caustica.options.value.microseconds": "%s µs",
-	"caustica.options.value.nits": "%s nits"
+	"caustica.options.value.nits": "%s nits",
+	"caustica.options.rt.denoiserMode": "Filtre de bruit",
+	"caustica.options.rt.denoiserMode.tooltip": "Choisissez le filtre de reconstruction de rayons ou le filtre spatial/temporel. AVSGF adapte le filtrage guidé par la variance à mesure que l’historique converge ; SVGF utilise un cycle fixe ; BMFR ajuste des caractéristiques polynomiales locales par blocs avec la profondeur et les normales.",
+	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
+	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
+	"caustica.options.rt.denoiserMode.svgf": "SVGF",
+	"caustica.options.rt.denoiserMode.bmfr": "BMFR"
 }

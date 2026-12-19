@@ -410,5 +410,11 @@
 	"caustica.options.value.millimetres": "%s mm",
 	"caustica.options.value.pixels": "%s px",
 	"caustica.options.value.microseconds": "%s µs",
-	"caustica.options.value.nits": "%s Nits"
+	"caustica.options.value.nits": "%s Nits",
+	"caustica.options.rt.denoiserMode": "Rauschfilter",
+	"caustica.options.rt.denoiserMode.tooltip": "Wähle den Ray-Reconstruction- oder den räumlichen/zeitlichen Denoiser. AVSGF passt die varianzgeführte Filterung an, während sich der Verlauf stabilisiert; SVGF verwendet einen festen varianzgeführten Ablauf; BMFR passt blocklokale polynomiale Strahlungsmerkmale anhand von Tiefe und Normalen an.",
+	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
+	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
+	"caustica.options.rt.denoiserMode.svgf": "SVGF",
+	"caustica.options.rt.denoiserMode.bmfr": "BMFR"
 }

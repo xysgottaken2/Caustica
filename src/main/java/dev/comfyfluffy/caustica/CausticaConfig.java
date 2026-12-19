@@ -1436,18 +1436,20 @@ public final class CausticaConfig {
         }
 
         /**
-         * The renderer's own denoiser: SVGF (Spatiotemporal Variance-Guided Filtering) — a
-         * geometry-validated temporal reprojection that accumulates luminance moments, followed by
-         * an à-trous wavelet cascade whose edge-stops are driven by the variance those moments
-         * measure. It is the default denoiser for every non-DLSS path (upscaler Off, FSR 3, XeSS)
-         * and replaces the previous fixed-sigma spatial blur + neighbourhood-clamped TAA pair,
-         * which could neither hold noise down while the camera moved nor keep converged detail
-         * crisp. Default ON: at SPP 1 the raw trace is unusable without it. Hidden under DLSS-RR
-         * (which denoises internally) and superseded by NRD when that is switched on.
+         * Renderer-side temporal/spatial denoiser controls. AVSGF and SVGF share geometry-validated
+         * temporal reprojection and differ in how their variance-guided spatial filter adapts;
+         * BMFR uses the same validated temporal accumulation followed by blockwise polynomial feature
+         * regression. DLSS RR owns the slot when selected and denoises internally.
          */
         public static final class Denoise {
             public static final BooleanSetting ENABLED =
                     bool("caustica.rt.denoise", "denoise.enabled", true);
+            /** Selected denoiser: dlss_rr, avsgf, svgf or bmfr. */
+            public static final StringSetting MODE = string("caustica.rt.denoiser", "denoise.mode", "dlss_rr",
+                    value -> switch (value.toLowerCase(java.util.Locale.ROOT)) {
+                        case "dlss_rr", "avsgf", "svgf", "bmfr" -> value.toLowerCase(java.util.Locale.ROOT);
+                        default -> "svgf";
+                    });
 
             private Denoise() {
             }

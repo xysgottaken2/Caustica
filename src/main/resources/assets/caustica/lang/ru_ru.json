@@ -410,5 +410,11 @@
 	"caustica.options.value.millimetres": "%s мм",
 	"caustica.options.value.pixels": "%s пкс",
 	"caustica.options.value.microseconds": "%s мкс",
-	"caustica.options.value.nits": "%s нит"
+	"caustica.options.value.nits": "%s нит",
+	"caustica.options.rt.denoiserMode": "Деноизер",
+	"caustica.options.rt.denoiserMode.tooltip": "Выберите реконструкцию лучей или пространственно-временной фильтр. AVSGF адаптирует фильтрацию по дисперсии по мере стабилизации истории; SVGF использует фиксированный цикл; BMFR подбирает локальные полиномиальные признаки излучения по блокам с учётом глубины и нормалей.",
+	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
+	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
+	"caustica.options.rt.denoiserMode.svgf": "SVGF",
+	"caustica.options.rt.denoiserMode.bmfr": "BMFR"
 }

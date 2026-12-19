@@ -410,5 +410,11 @@
 	"caustica.options.value.millimetres": "%s mm",
 	"caustica.options.value.pixels": "%s 픽셀",
 	"caustica.options.value.microseconds": "%s 마이크로초",
-	"caustica.options.value.nits": "%s 니트"
+	"caustica.options.value.nits": "%s 니트",
+	"caustica.options.rt.denoiserMode": "디노이저",
+	"caustica.options.rt.denoiserMode.tooltip": "레이 재구성 또는 공간/시간 디노이저를 선택합니다. AVSGF는 이력이 수렴함에 따라 분산 가이드 필터링을 조정하고, SVGF는 고정 일정을 사용합니다. BMFR은 깊이와 법선을 가이드로 블록별 다항 복사휘도 특징을 회귀합니다.",
+	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
+	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
+	"caustica.options.rt.denoiserMode.svgf": "SVGF",
+	"caustica.options.rt.denoiserMode.bmfr": "BMFR"
 }

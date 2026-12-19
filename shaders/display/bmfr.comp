@@ -1,0 +1,146 @@
+#version 460
+
+// BMFR (Blockwise Multi-Order Feature Regression) spatial pass.
+//
+// Each invocation owns one 8x8 tile, assembles a geometry-weighted least-squares fit over the
+// constant, linear and quadratic 2D polynomial basis, then reconstructs the tile from that model.
+// Depth and normal guide weights keep disconnected surfaces out of the same fit. This is intentionally
+// stateless: history ownership remains with the selectable SVGF/AVSGF temporal path, never shared.
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+layout(binding = 0, set = 0, rgba16f) uniform readonly image2D colorIn;
+layout(binding = 1, set = 0, rgba16f) uniform writeonly image2D colorOut;
+layout(binding = 2, set = 0, r32f) uniform readonly image2D viewZ;
+layout(binding = 3, set = 0, rgba16f) uniform readonly image2D normal;
+layout(binding = 4, set = 0, rgba16f) uniform readonly image2D albedo;
+layout(push_constant) uniform Push {
+    int width;
+    int height;
+} pc;
+
+const int BLOCK_SIZE = 8;
+const int FEATURE_COUNT = 6;
+const float DENOISING_RANGE = 500000.0;
+const float ALBEDO_FLOOR = 0.10;
+const float SPECULAR_SHARE = 0.04;
+
+vec3 demodFactor(ivec2 p) {
+    vec3 a = imageLoad(albedo, p).rgb;
+    if (any(isnan(a)) || any(isinf(a))) return vec3(1.0);
+    a = clamp(a, vec3(0.0), vec3(1.0));
+    return max(a * (1.0 - SPECULAR_SHARE) + SPECULAR_SHARE, vec3(ALBEDO_FLOOR));
+}
+
+void main() {
+    ivec2 blockOrigin = ivec2(gl_GlobalInvocationID.xy) * BLOCK_SIZE;
+    if (blockOrigin.x >= pc.width || blockOrigin.y >= pc.height) return;
+    ivec2 extent = ivec2(min(BLOCK_SIZE, pc.width - blockOrigin.x),
+                         min(BLOCK_SIZE, pc.height - blockOrigin.y));
+    ivec2 center = blockOrigin + extent / 2;
+    float centerZ = imageLoad(viewZ, center).r;
+    vec4 centerNormal = imageLoad(normal, center);
+    if (!(centerZ < DENOISING_RANGE)) {
+        for (int y = 0; y < extent.y; ++y)
+            for (int x = 0; x < extent.x; ++x) {
+                ivec2 p = blockOrigin + ivec2(x, y);
+                imageStore(colorOut, p, imageLoad(colorIn, p));
+            }
+        return;
+    }
+
+    // Augmented normal equations: six spatial basis features by six coefficients and three HDR
+    // radiance channels. The normalized basis avoids the conditioning problems of raw pixel coords.
+    float system[FEATURE_COUNT][FEATURE_COUNT + 3];
+    for (int row = 0; row < FEATURE_COUNT; ++row)
+        for (int col = 0; col < FEATURE_COUNT + 3; ++col)
+            system[row][col] = 0.0;
+
+    float weightSum = 0.0;
+    for (int y = 0; y < extent.y; ++y) {
+        for (int x = 0; x < extent.x; ++x) {
+            ivec2 p = blockOrigin + ivec2(x, y);
+            float z = imageLoad(viewZ, p).r;
+            vec4 n = imageLoad(normal, p);
+            float depthTolerance = max(0.015, centerZ * 0.025);
+            float depthWeight = exp(-abs(z - centerZ) / depthTolerance);
+            float normalWeight = pow(max(dot(normalize(centerNormal.xyz), normalize(n.xyz)), 0.0), 32.0);
+            float weight = depthWeight * normalWeight;
+            if (!(z < DENOISING_RANGE) || weight < 1.0e-5) continue;
+
+            float fx = (float(x) + 0.5) / float(extent.x) * 2.0 - 1.0;
+            float fy = (float(y) + 0.5) / float(extent.y) * 2.0 - 1.0;
+            float f[FEATURE_COUNT] = float[FEATURE_COUNT](1.0, fx, fy, fx * fx, fx * fy, fy * fy);
+            vec3 radiance = imageLoad(colorIn, p).rgb / demodFactor(p);
+            for (int i = 0; i < FEATURE_COUNT; ++i) {
+                for (int j = 0; j < FEATURE_COUNT; ++j)
+                    system[i][j] += weight * f[i] * f[j];
+                for (int c = 0; c < 3; ++c)
+                    system[i][FEATURE_COUNT + c] += weight * f[i] * radiance[c];
+            }
+            weightSum += weight;
+        }
+    }
+
+    // If a block contains too little valid geometry, keep the raw samples instead of amplifying an
+    // underdetermined fit. Regularization stabilizes nearly planar and near-border blocks.
+    if (weightSum < float(FEATURE_COUNT)) {
+        for (int y = 0; y < extent.y; ++y)
+            for (int x = 0; x < extent.x; ++x) {
+                ivec2 p = blockOrigin + ivec2(x, y);
+                imageStore(colorOut, p, imageLoad(colorIn, p));
+            }
+        return;
+    }
+    for (int i = 0; i < FEATURE_COUNT; ++i)
+        system[i][i] += 1.0e-4 * max(system[0][0], 1.0);
+
+    // Pivoted Gauss-Jordan elimination solves all three radiance channels at once.
+    for (int pivot = 0; pivot < FEATURE_COUNT; ++pivot) {
+        int best = pivot;
+        for (int row = pivot + 1; row < FEATURE_COUNT; ++row)
+            if (abs(system[row][pivot]) > abs(system[best][pivot])) best = row;
+        if (best != pivot)
+            for (int col = pivot; col < FEATURE_COUNT + 3; ++col) {
+                float tmp = system[pivot][col];
+                system[pivot][col] = system[best][col];
+                system[best][col] = tmp;
+            }
+        float divisor = system[pivot][pivot];
+        if (abs(divisor) < 1.0e-10) continue;
+        for (int col = pivot; col < FEATURE_COUNT + 3; ++col)
+            system[pivot][col] /= divisor;
+        for (int row = 0; row < FEATURE_COUNT; ++row) {
+            if (row == pivot) continue;
+            float factor = system[row][pivot];
+            for (int col = pivot; col < FEATURE_COUNT + 3; ++col)
+                system[row][col] -= factor * system[pivot][col];
+        }
+    }
+
+    for (int y = 0; y < extent.y; ++y) {
+        for (int x = 0; x < extent.x; ++x) {
+            ivec2 p = blockOrigin + ivec2(x, y);
+            float z = imageLoad(viewZ, p).r;
+            vec4 n = imageLoad(normal, p);
+            float sameSurface = (z < DENOISING_RANGE)
+                    ? exp(-abs(z - centerZ) / max(0.015, centerZ * 0.025))
+                      * pow(max(dot(normalize(centerNormal.xyz), normalize(n.xyz)), 0.0), 32.0)
+                    : 0.0;
+            if (sameSurface < 0.08) {
+                imageStore(colorOut, p, imageLoad(colorIn, p));
+                continue;
+            }
+            float fx = (float(x) + 0.5) / float(extent.x) * 2.0 - 1.0;
+            float fy = (float(y) + 0.5) / float(extent.y) * 2.0 - 1.0;
+            float f[FEATURE_COUNT] = float[FEATURE_COUNT](1.0, fx, fy, fx * fx, fx * fy, fy * fy);
+            vec3 estimate = vec3(0.0);
+            for (int i = 0; i < FEATURE_COUNT; ++i)
+                for (int c = 0; c < 3; ++c)
+                    estimate[c] += f[i] * system[i][FEATURE_COUNT + c];
+            estimate *= demodFactor(p);
+            vec3 raw = imageLoad(colorIn, p).rgb;
+            float fitStrength = min(0.75, 0.18 + 0.55 * sameSurface);
+            vec3 result = mix(raw, max(estimate, vec3(0.0)), fitStrength);
+            imageStore(colorOut, p, vec4(result, 1.0));
+        }
+    }
+}

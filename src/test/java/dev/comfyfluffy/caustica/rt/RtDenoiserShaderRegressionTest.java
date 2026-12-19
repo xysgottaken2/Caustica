@@ -31,6 +31,7 @@ final class RtDenoiserShaderRegressionTest {
     private static final Path NRD_COMBINE = REPO_ROOT.resolve("shaders/display/nrd_combine.comp");
     private static final Path SVGF_REPROJECT = REPO_ROOT.resolve("shaders/display/svgf_reproject.comp");
     private static final Path SVGF_ATROUS = REPO_ROOT.resolve("shaders/display/svgf_atrous.comp");
+    private static final Path BMFR = REPO_ROOT.resolve("shaders/display/bmfr.comp");
     private static final Path NRD_DENOISER =
             REPO_ROOT.resolve("src/main/java/dev/comfyfluffy/caustica/rt/pipeline/RtNrdDenoiser.java");
 
@@ -301,6 +302,21 @@ final class RtDenoiserShaderRegressionTest {
     void svgfHistoryFeedbackStaysDemodulated() {
         assertTrue(RtSvgfDenoiser.HISTORY_FEEDBACK_PASS < RtSvgfDenoiser.ATROUS_PASSES - 1,
                 "history feedback must precede the final re-modulating pass");
+    }
+
+    @Test
+    void avsgfUsesTemporalConfidenceAndBmfrFitsBlockLocalPolynomialFeatures() throws IOException {
+        String atrous = Files.readString(SVGF_ATROUS);
+        String bmfr = Files.readString(BMFR);
+        assertTrue(atrous.contains("int adaptiveMode")
+                        && atrous.contains("temporalConfidence")
+                        && atrous.contains("sigmaL *= mix(1.35, 0.72, temporalConfidence)"),
+                "AVSGF must adapt its variance-guided edge-stop as temporal confidence grows");
+        assertTrue(bmfr.contains("const int BLOCK_SIZE = 8;")
+                        && bmfr.contains("fx * fx, fx * fy, fy * fy")
+                        && bmfr.contains("Pivoted Gauss-Jordan elimination")
+                        && bmfr.contains("normalWeight"),
+                "BMFR must use block-local multi-order regression with geometry-aware weights");
     }
 
     /**
