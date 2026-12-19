@@ -186,8 +186,7 @@ sprites = [
   "block/tall_grass*",
   "block/fern*",
   "block/lily_pad",
-  "block/*_vine*",
-  "block/*_moss*",
+  "block/cave_vine*",
 ]
 
 # ---------------------------------------------------------------------- pages
