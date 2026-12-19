@@ -1,0 +1,8 @@
+89:RtDenoiserShaderRegressionTest > svgfFrameCountLivesInTheMomentsTexture() FAILED
+90:    org.opentest4j.AssertionFailedError at RtDenoiserShaderRegressionTest.java:192
+92:184 tests completed, 1 failed
+94:> Task :test FAILED
+97:FAILURE: Build failed with an exception.
+99:* What went wrong:
+100:Execution failed for task ':test'.
+106:BUILD FAILED in 42s
