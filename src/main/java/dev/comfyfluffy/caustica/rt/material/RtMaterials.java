@@ -75,7 +75,7 @@ public final class RtMaterials {
         // 26.4 replaced the SoundType singletons with data-driven BlockSoundSet keys.
         var sound = state.getSounds();
         if (isMetal(sound)) return Profile.METAL;
-        if (sound.contains(BlockSoundSets.GLASS)) return Profile.GLASS;
+        if (BlockSoundSets.GLASS.equals(sound.orElse(null))) return Profile.GLASS;
         if (SMOOTH.contains(state.getBlock())) return Profile.SMOOTH;
         return Profile.DEFAULT;
     }
@@ -86,8 +86,10 @@ public final class RtMaterials {
     }
 
     private static boolean isMetal(Optional<ResourceKey<BlockSoundSet>> sound) {
-        return sound.contains(BlockSoundSets.METAL) || sound.contains(BlockSoundSets.COPPER)
-                || sound.contains(BlockSoundSets.NETHERITE_BLOCK) || sound.contains(BlockSoundSets.ANVIL)
-                || sound.contains(BlockSoundSets.CHAIN);
+        if (sound.isEmpty()) return false;
+        ResourceKey<BlockSoundSet> key = sound.get();
+        return key.equals(BlockSoundSets.METAL) || key.equals(BlockSoundSets.COPPER)
+                || key.equals(BlockSoundSets.NETHERITE_BLOCK) || key.equals(BlockSoundSets.ANVIL)
+                || key.equals(BlockSoundSets.CHAIN);
     }
 }

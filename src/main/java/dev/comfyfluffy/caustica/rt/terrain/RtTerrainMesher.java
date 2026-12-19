@@ -34,7 +34,6 @@ import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
-import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.client.renderer.block.FluidStateModelSet;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -842,8 +841,8 @@ final class RtTerrainMesher {
     }
 
     /**
-     * Captures the quads {@link FluidRenderer} emits (water/lava) into the current section's mesh. It
-     * is both the {@link FluidRenderer.Output} and the {@link VertexConsumer} it hands back. Vertices
+     * Captures the quads {@link RtFluidMesher} emits (water/lava) into the current section's mesh. It
+     * is both the {@link RtFluidMesher.Output} and the {@link VertexConsumer} it hands back. Vertices
      * arrive in groups of 4 (one quad) via the bulk {@code addVertex}; we keep position + atlas UV,
      * compute a geometric normal (sign is irrelevant — the closest-hit flips it toward the viewer), and
      * emit two triangles like {@link QuadCapture}. Coords are already section-local (FluidRenderer uses
@@ -854,7 +853,7 @@ final class RtTerrainMesher {
      * tracer treats them as a smooth dielectric (Fresnel reflection + refraction + Beer–Lambert
      * absorption). Lava keeps {@code tint.w == 0.0} and stays an opaque emitter.
      */
-    private static final class FluidCapture implements VertexConsumer, FluidRenderer.Output {
+    private static final class FluidCapture implements VertexConsumer, RtFluidMesher.Output {
         SectionMesh cur;     // set before each section
         RtMaterialRegistry.Snapshot materials;
         float emission;      // set per fluid block (lava = 1, water = 0)

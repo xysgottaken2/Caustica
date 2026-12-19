@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.client.renderer.block.FluidStateModelSet;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
@@ -53,12 +54,21 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * </ul>
  *
  * Per-vertex cardinal lighting and the leaves/glass overlay sprite are also dropped: {@link RtTerrain}'s
- * {@code FluidCapture} never reads the light/overlay/normal fields {@link FluidRenderer.Output}'s
+ * {@code FluidCapture} never reads the light/overlay/normal fields {@link Output}'s
  * {@code VertexConsumer} is handed (it computes its own geometric normal and derives the water tint by
  * averaging the raw per-vertex colour), so there is nothing downstream to feed them for.
  */
 final class RtFluidMesher {
     private RtFluidMesher() {
+    }
+
+    /**
+     * The vertex sink this mesher streams into. 26.4 replaced vanilla's {@code FluidRenderer.Output}
+     * ({@code getBuilder}) with a whole-quad {@code put(BakedQuad, …)} API; the RT path keeps the
+     * vertex-streaming shape, so the contract lives here instead of on vanilla's interface.
+     */
+    interface Output {
+        VertexConsumer getBuilder(ChunkSectionLayer layer);
     }
 
     private static boolean isNeighborSameFluid(FluidState fluidState, FluidState neighborFluidState) {
@@ -100,7 +110,7 @@ final class RtFluidMesher {
         return Shapes.blockOccludes(faceShape, neighborShape, towardNeighbor);
     }
 
-    static void tesselate(BlockAndTintGetter level, BlockPos pos, FluidRenderer.Output output,
+    static void tesselate(BlockAndTintGetter level, BlockPos pos, Output output,
                           FluidStateModelSet fluidModels, BlockState blockState, FluidState fluidState) {
         BlockPos posDown = pos.below();
         BlockState blockStateDown = level.getBlockState(posDown);

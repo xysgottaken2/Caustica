@@ -1237,7 +1237,7 @@ public final class RtEntityCollector implements SubmitNodeCollector {
     @Override
     public void submitItem(PoseStack poseStack, ItemDisplayContext displayContext, int lightCoords,
                            int overlayCoords, int outlineColor, int[] tintLayers, ItemQuads quads,
-                           MeshView mesh, ItemStackRenderState.FoilType foilType) {
+                           Mesh mesh, ItemStackRenderState.FoilType foilType) {
         if (capture == null) {
             return;
         }
