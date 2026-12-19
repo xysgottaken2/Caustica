@@ -148,6 +148,10 @@ jobs:
           repository: NVIDIA/DLSS
           ref: ${{ env.DLSS_SDK_REF }}
           path: ${{ env.DLSS_SDK_PATH }}
+      # setup-vulkan-sdk's Windows prerequisite step runs `unzip`; recent runner images omit it.
+      - name: Ensure unzip (Vulkan setup prerequisite)
+        shell: pwsh
+        run: choco install unzip -y --no-progress
       - name: Setup Vulkan SDK
         uses: humbletim/setup-vulkan-sdk@v1.2.1
         with:
