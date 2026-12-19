@@ -500,7 +500,7 @@ jobs:
           st=$?
           set -e
           if [ "$st" -ne 0 ]; then
-            while IFS= read -r line; do echo "::error::$line"; done < check.log
+            { grep -E 'error(\[|:| )|panicked|FAILED|failed the check' check.log || tail -n 9 check.log; } | head -9 | while IFS= read -r line; do echo "::error::$line"; done
             exit "$st"
           fi
       - name: horizon-shader pack (caustica)
@@ -511,7 +511,7 @@ jobs:
           st=$?
           set -e
           if [ "$st" -ne 0 ]; then
-            while IFS= read -r line; do echo "::error::$line"; done < pack.log
+            { grep -E 'error(\[|:| )|panicked|FAILED|failed the check' pack.log || tail -n 9 pack.log; } | head -9 | while IFS= read -r line; do echo "::error::$line"; done
             exit "$st"
           fi
       - name: Install cargo-horizon-mod (pinned Horizon revision)
@@ -527,7 +527,7 @@ jobs:
           st=$?
           set -e
           if [ "$st" -ne 0 ]; then
-            while IFS= read -r line; do echo "::error::$line"; done < /tmp/modbuild.log
+            { grep -E 'error(\[|:| )|panicked|FAILED|failed' /tmp/modbuild.log || tail -n 9 /tmp/modbuild.log; } | head -9 | while IFS= read -r line; do echo "::error::$line"; done
             exit "$st"
           fi
       - name: cargo horizon-mod check (caustica-hmod)
@@ -539,7 +539,7 @@ jobs:
           st=$?
           set -e
           if [ "$st" -ne 0 ]; then
-            while IFS= read -r line; do echo "::error::$line"; done < /tmp/modcheck.log
+            { grep -E 'error(\[|:| )|panicked|FAILED|failed' /tmp/modcheck.log || tail -n 9 /tmp/modcheck.log; } | head -9 | while IFS= read -r line; do echo "::error::$line"; done
             exit "$st"
           fi
       - name: Upload the packed shader pack
