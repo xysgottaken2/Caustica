@@ -120,7 +120,7 @@ impl Hooks for Mod {
             Some(l) => l,
             None => return,
         };
-        let (rain, _thunder) = match host.level_weather(level) {
+        let (rain, _thunder) = match level.weather(host) {
             Some(w) => w,
             None => return,
         };
