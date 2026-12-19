@@ -62,7 +62,7 @@ final class RtFluidMesher {
     }
 
     private static boolean isNeighborSameFluid(FluidState fluidState, FluidState neighborFluidState) {
-        return neighborFluidState.getType().isSame(fluidState.getType());
+        return neighborFluidState.getType() == fluidState.getType();
     }
 
     /** Unchanged from vanilla: does THIS cell's own block state (a waterlogged partial block sharing
@@ -349,12 +349,12 @@ final class RtFluidMesher {
      *  or glass-like ceiling — see the class doc's third bullet. */
     private static float getHeight(BlockAndTintGetter level, Fluid fluidType, BlockPos pos, BlockState state,
                                    FluidState fluidState) {
-        if (!fluidType.isSame(fluidState.getType())) {
+        if (fluidType != fluidState.getType()) {
             return !state.isSolid() ? 0.0F : -1.0F;
         }
         BlockPos abovePos = pos.above();
         BlockState aboveState = level.getBlockState(abovePos);
-        if (fluidType.isSame(aboveState.getFluidState().getType())) {
+        if (fluidType == aboveState.getFluidState().getType()) {
             return 1.0F;
         }
         if (neighborOccludesFace(level, abovePos, aboveState, Direction.UP, 1.0F)) {

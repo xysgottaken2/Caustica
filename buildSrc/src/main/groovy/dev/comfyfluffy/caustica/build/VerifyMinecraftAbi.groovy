@@ -28,7 +28,7 @@ abstract class VerifyMinecraftAbi extends DefaultTask {
                 ? "PASS: ${requirements.size()} member signatures found; terrain extraction call sites/order checked. This is NOT a GPU or Mixin execution test.\n"
                 : "FAIL\n${errors.join('\n')}\n", 'UTF-8')
         if (!errors.empty) {
-            throw new GradleException("Minecraft 26.3 ABI mismatch; do not port 26.2 hooks blindly.\n${errors.join('\n')}")
+            throw new GradleException("Minecraft 26.4 ABI mismatch; do not port 26.3 hooks blindly.\n${errors.join('\n')}")
         }
         logger.lifecycle("Minecraft ABI: {} member signatures verified (no GPU execution)", requirements.size())
     }

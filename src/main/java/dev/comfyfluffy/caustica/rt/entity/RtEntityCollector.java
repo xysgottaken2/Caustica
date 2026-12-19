@@ -1,13 +1,12 @@
 package dev.comfyfluffy.caustica.rt.entity;
 
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.comfyfluffy.caustica.CausticaConfig;
 import dev.comfyfluffy.caustica.CausticaMod;
 import dev.comfyfluffy.caustica.mixin.ModelPartAccessor;
-import dev.comfyfluffy.caustica.mixin.RenderSetupAccessor;
 import dev.comfyfluffy.caustica.mixin.RenderTypeAccessor;
 import dev.comfyfluffy.caustica.rt.RtFrameStats;
 import dev.comfyfluffy.caustica.rt.accel.RtAccel;
@@ -270,7 +269,7 @@ public final class RtEntityCollector implements SubmitNodeCollector {
         // Resolve this submission's texture to a bindless slot; the capture stamps it on every prim.
         // Block-entity models (chests/signs/beds) texture from an atlas SPRITE: use that atlas + remap
         // the ModelPart 0..1 UVs into the sprite's region. Mobs use a full texture (sprite == null).
-        // 26.3 passes the sprite's UV mapping instead of the sprite itself; the mapping still IS the
+        // 26.4 passes the sprite's UV mapping instead of the sprite itself; the mapping still IS the
         // atlas sprite for block-entity models (TextureAtlasSprite implements UvMapping).
         TextureAtlasSprite sprite = uvMapping instanceof TextureAtlasSprite tas ? tas : null;
         try {
@@ -525,8 +524,7 @@ public final class RtEntityCollector implements SubmitNodeCollector {
         if (renderType.hasBlending()) {
             return RtAccel.ENTITY_BUCKET_ANY_HIT;
         }
-        Object setup = ((RenderTypeAccessor) renderType).caustica$state();
-        RenderPipeline pipeline = ((RenderSetupAccessor) setup).caustica$pipeline();
+        RenderPipeline pipeline = ((RenderTypeAccessor) renderType).caustica$nonOitPipeline();
         // Vanilla's cutout pipelines carry the exact ALPHA_CUTOUT shader define. This is more robust
         // than matching pipeline names and also works for mod-provided RenderPipelines.
         if (pipeline.getShaderDefines().values().containsKey("ALPHA_CUTOUT")
@@ -549,16 +547,14 @@ public final class RtEntityCollector implements SubmitNodeCollector {
         if (renderType == null) {
             return null;
         }
-        Object setup = ((RenderTypeAccessor) renderType).caustica$state();
-        return ((RenderSetupAccessor) setup).caustica$pipeline().getPrimitiveTopology();
+        return ((RenderTypeAccessor) renderType).caustica$nonOitPipeline().getPrimitiveTopology();
     }
 
     private static boolean isBannerPattern(RenderType renderType) {
         if (renderType == null) {
             return false;
         }
-        Object setup = ((RenderTypeAccessor) renderType).caustica$state();
-        RenderPipeline pipeline = ((RenderSetupAccessor) setup).caustica$pipeline();
+        RenderPipeline pipeline = ((RenderTypeAccessor) renderType).caustica$nonOitPipeline();
         return "minecraft:pipeline/banner_pattern".equals(pipeline.getLocation().toString());
     }
 
@@ -568,8 +564,7 @@ public final class RtEntityCollector implements SubmitNodeCollector {
         if (renderType == null) {
             return false;
         }
-        Object setup = ((RenderTypeAccessor) renderType).caustica$state();
-        RenderPipeline pipeline = ((RenderSetupAccessor) setup).caustica$pipeline();
+        RenderPipeline pipeline = ((RenderTypeAccessor) renderType).caustica$nonOitPipeline();
         String location = pipeline.getLocation().toString();
         return location.contains("glint");
     }
@@ -585,8 +580,7 @@ public final class RtEntityCollector implements SubmitNodeCollector {
             return false;
         }
         try {
-            Object setup = ((RenderTypeAccessor) renderType).caustica$state();
-            RenderPipeline pipeline = ((RenderSetupAccessor) setup).caustica$pipeline();
+            RenderPipeline pipeline = ((RenderTypeAccessor) renderType).caustica$nonOitPipeline();
             return pipeline.getLocation().toString().contains("end_portal");
         } catch (Throwable t) {
             return false;
@@ -624,8 +618,7 @@ public final class RtEntityCollector implements SubmitNodeCollector {
             return false;
         }
         try {
-            Object setup = ((RenderTypeAccessor) renderType).caustica$state();
-            RenderPipeline pipeline = ((RenderSetupAccessor) setup).caustica$pipeline();
+            RenderPipeline pipeline = ((RenderTypeAccessor) renderType).caustica$nonOitPipeline();
             String loc = pipeline.getLocation().toString().toLowerCase();
             return loc.contains("water_mask") || loc.contains("watermask") || loc.contains("watermask") || loc.contains("boat_water") || RenderTypes.waterMask().equals(renderType);
         } catch (Throwable t) {
@@ -863,7 +856,7 @@ public final class RtEntityCollector implements SubmitNodeCollector {
     @Override
     public void submitTextBackground(PoseStack poseStack, float x0, float y0, float x1, float y1, int color,
                                      Font.DisplayMode displayMode, int lightCoords) {
-        // 26.3 submits the text background quad separately; the RT text path bakes the background
+        // 26.4 submits the text background quad separately; the RT text path bakes the background
         // color into the glyph quads via prepareText, so there is nothing to capture here.
     }
 

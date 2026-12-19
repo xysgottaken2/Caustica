@@ -7,7 +7,6 @@ import dev.comfyfluffy.caustica.rt.terrain.RtTerrain;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
-import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,8 +26,6 @@ public abstract class LevelRendererMixin {
 			boolean renderOutline,
 			CameraRenderState cameraState,
 			GpuBufferSlice terrainFog,
-			Vector4f fogColor,
-			boolean shouldRenderSky,
 			boolean consistentDepthRequired,
 			CallbackInfo ci) {
 		Runnable playerCompiledSectionCallback = this.levelRenderState.playerCompiledSectionCallback;

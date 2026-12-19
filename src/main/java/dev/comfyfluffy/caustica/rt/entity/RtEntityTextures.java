@@ -12,7 +12,8 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.Identifier;
 
@@ -69,7 +70,7 @@ public final class RtEntityTextures {
     private int capacity = maxTextures();
     private boolean loggedFailure;
     private boolean loggedMaterialFailure;
-    // 1x1 solid-white DynamicTexture for untextured geometry (leash/line ribbons); see whiteSlot().
+    // 1x1 solid-white registered texture for untextured geometry (leash/line ribbons); see whiteSlot().
     private static final Identifier WHITE_LOCATION = Identifier.fromNamespaceAndPath("caustica", "rt_white");
     private boolean whiteRegistered;
 
@@ -112,7 +113,7 @@ public final class RtEntityTextures {
         }
         long view = 0L;
         try {
-            GpuTextureView v = Minecraft.getInstance().getTextureManager().getTexture(atlasLocation).getTextureView();
+            GpuTextureView v = Minecraft.getInstance().getTextureManager().getTexture(atlasLocation).textureView();
             view = vkImageView(v);
         } catch (Throwable t) {
             if (!loggedFailure) {
@@ -187,8 +188,8 @@ public final class RtEntityTextures {
             whiteRegistered = true; // one attempt; on failure slotForAtlas caches the slot-0 fallback
             NativeImage image = new NativeImage(1, 1, false);
             image.setPixel(0, 0, 0xFFFFFFFF);
-            Minecraft.getInstance().getTextureManager()
-                    .register(WHITE_LOCATION, new DynamicTexture(() -> "caustica RT white", image));
+            Minecraft.getInstance().getTextureManager().registerProvider(WHITE_LOCATION,
+                    new ExternalTextureProvider(TextureResources.from2dImage(() -> "caustica RT white", image)));
         }
         return slotForAtlas(WHITE_LOCATION);
     }

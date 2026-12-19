@@ -1,8 +1,12 @@
 package dev.comfyfluffy.caustica.rt.material;
 
+import java.util.Optional;
+
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Set;
@@ -68,9 +72,10 @@ public final class RtMaterials {
     /** Stable, finite heuristic profile used as part of a compiled material key. */
     public static Profile profile(BlockState state) {
         if (state == null) return Profile.DEFAULT;
-        SoundType sound = state.getSoundType();
+        // 26.4 replaced the SoundType singletons with data-driven BlockSoundSet keys.
+        var sound = state.getSounds();
         if (isMetal(sound)) return Profile.METAL;
-        if (sound == SoundType.GLASS) return Profile.GLASS;
+        if (sound.contains(BlockSoundSets.GLASS)) return Profile.GLASS;
         if (SMOOTH.contains(state.getBlock())) return Profile.SMOOTH;
         return Profile.DEFAULT;
     }
@@ -80,9 +85,9 @@ public final class RtMaterials {
         return profile(state).metalness();
     }
 
-    private static boolean isMetal(SoundType sound) {
-        return sound == SoundType.METAL || sound == SoundType.COPPER
-                || sound == SoundType.NETHERITE_BLOCK || sound == SoundType.ANVIL
-                || sound == SoundType.CHAIN;
+    private static boolean isMetal(Optional<ResourceKey<BlockSoundSet>> sound) {
+        return sound.contains(BlockSoundSets.METAL) || sound.contains(BlockSoundSets.COPPER)
+                || sound.contains(BlockSoundSets.NETHERITE_BLOCK) || sound.contains(BlockSoundSets.ANVIL)
+                || sound.contains(BlockSoundSets.CHAIN);
     }
 }

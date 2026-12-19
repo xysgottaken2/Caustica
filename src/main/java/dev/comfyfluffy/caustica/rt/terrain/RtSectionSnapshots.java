@@ -17,7 +17,6 @@ import dev.comfyfluffy.caustica.rt.RtPrecipitation;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
-import net.minecraft.world.level.levelgen.DebugLevelSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
@@ -186,7 +185,6 @@ final class RtSectionSnapshots {
         private final Object[] sections; // PalettedContainer<BlockState> or AIR, x-then-y-then-z minor
         private final CardinalLighting cardinalLighting;
         private final LevelLightEngine lightEngine;
-        private final boolean debug;
         private final int centerMinBlockX;
         private final int centerMinBlockY;
         private final int centerMinBlockZ;
@@ -215,7 +213,6 @@ final class RtSectionSnapshots {
             this.liquidRainColumn = columns.liquidRain();
             this.cardinalLighting = level.cardinalLighting();
             this.lightEngine = level.getLightEngine();
-            this.debug = level.isDebug();
             this.centerMinBlockX = centerSectionX << 4;
             this.centerMinBlockY = (minSectionY + 1) << 4;
             this.centerMinBlockZ = centerSectionZ << 4;
@@ -224,9 +221,6 @@ final class RtSectionSnapshots {
 
         /** True for the topmost motion-blocking block in this column, which vanilla rain reaches. */
         boolean isRainExposed(BlockPos pos) {
-            if (debug) {
-                return false;
-            }
             int x = pos.getX() - centerMinBlockX;
             int z = pos.getZ() - centerMinBlockZ;
             if (x < 0 || x >= 16 || z < 0 || z >= 16) {
@@ -245,9 +239,6 @@ final class RtSectionSnapshots {
          * put rings a few blocks inside the snow, which is exactly the bug this exists to fix.
          */
         boolean isLiquidRainColumn(BlockPos pos) {
-            if (debug) {
-                return false;
-            }
             int x = pos.getX() - centerMinBlockX;
             int z = pos.getZ() - centerMinBlockZ;
             if (x < 0 || x >= 16 || z < 0 || z >= 16) {
@@ -263,9 +254,6 @@ final class RtSectionSnapshots {
          * using the live radius configured by the user. A value beyond the largest radius means dry.
          */
         float rainShelterDistance(BlockPos pos) {
-            if (debug) {
-                return RAIN_DISTANCE_CUTOFF;
-            }
             int x = pos.getX() - centerMinBlockX;
             int y = pos.getY() - centerMinBlockY;
             int z = pos.getZ() - centerMinBlockZ;
@@ -277,10 +265,6 @@ final class RtSectionSnapshots {
 
         /** Builds a chamfer-distance field for each Y slice of the section on the render thread. */
         private void bakeRainShelterDistances() {
-            if (debug) {
-                java.util.Arrays.fill(rainShelterDistances, RAIN_DISTANCE_CUTOFF);
-                return;
-            }
             float[] distance = new float[RAIN_MAP_SIZE * RAIN_MAP_SIZE];
             for (int localY = 0; localY < 16; localY++) {
                 int surfaceY = centerMinBlockY + localY;
@@ -352,16 +336,6 @@ final class RtSectionSnapshots {
             int x = pos.getX();
             int y = pos.getY();
             int z = pos.getZ();
-            if (debug) {
-                BlockState state = null;
-                if (y == 60) {
-                    state = Blocks.BARRIER.defaultBlockState();
-                }
-                if (y == 70) {
-                    state = DebugLevelSource.getBlockStateFor(x, z);
-                }
-                return state == null ? Blocks.AIR.defaultBlockState() : state;
-            }
             int index = (SectionPos.blockToSectionCoord(x) - minSectionX)
                     + (SectionPos.blockToSectionCoord(y) - minSectionY) * 3
                     + (SectionPos.blockToSectionCoord(z) - minSectionZ) * 9;
