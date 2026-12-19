@@ -412,9 +412,8 @@
 	"caustica.options.value.microseconds": "%s µs",
 	"caustica.options.value.nits": "%s nit",
 	"caustica.options.rt.denoiserMode": "Filtro antirumore",
-	"caustica.options.rt.denoiserMode.tooltip": "Scegli il filtro di ricostruzione dei raggi o quello spaziale/temporale. AVSGF adatta il filtraggio guidato dalla varianza man mano che la cronologia converge; SVGF usa un ciclo fisso; BMFR adatta caratteristiche radianti polinomiali locali a blocchi usando profondità e normali.",
+	"caustica.options.rt.denoiserMode.tooltip": "Scegli un filtro antirumore. DLSS RR è disponibile solo quando DLSS è l’upscaler selezionato. AVSGF adatta il filtraggio guidato dalla varianza man mano che la cronologia converge; SVGF usa un ciclo fisso.",
 	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
 	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
-	"caustica.options.rt.denoiserMode.svgf": "SVGF",
-	"caustica.options.rt.denoiserMode.bmfr": "BMFR"
+	"caustica.options.rt.denoiserMode.svgf": "SVGF"
 }

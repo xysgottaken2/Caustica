@@ -412,9 +412,8 @@
 	"caustica.options.value.microseconds": "%s 微秒",
 	"caustica.options.value.nits": "%s 尼特",
 	"caustica.options.rt.denoiserMode": "降噪器",
-	"caustica.options.rt.denoiserMode.tooltip": "選擇光線重建或空間／時間降噪器。AVSGF 會隨歷史收斂自適應調整變異數導引濾波；SVGF 使用固定流程；BMFR 根據深度與法線對區塊內多項式輻射特徵進行迴歸擬合。",
+	"caustica.options.rt.denoiserMode.tooltip": "選擇降噪器。只有選擇 DLSS 作為升頻器時才能使用 DLSS RR。AVSGF 會隨歷史收斂自適應調整變異數導引濾波；SVGF 使用固定流程。",
 	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
 	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
-	"caustica.options.rt.denoiserMode.svgf": "SVGF",
-	"caustica.options.rt.denoiserMode.bmfr": "BMFR"
+	"caustica.options.rt.denoiserMode.svgf": "SVGF"
 }

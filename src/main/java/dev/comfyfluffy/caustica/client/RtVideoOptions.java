@@ -70,7 +70,7 @@ public final class RtVideoOptions {
      * slider (DLSS modes today, FSR modes once that backend lands) and, via
      * {@link #frameGenerationButton()}, the Frame Generation toggle — are derived from the currently
      * selected upscaler; {@code upscalerChanged} reopens the screen so they switch together with it.
-     * A separate denoiser selector chooses DLSS RR, AVSGF, SVGF or BMFR; the selected denoiser is
+     * A separate denoiser selector chooses DLSS RR (only with DLSS), AVSGF or SVGF; the selected denoiser is
      * independent of FSR/XeSS upscaling and determines whether the trace needs temporal history.
      */
     public static OptionInstance<?>[] qualityOptions(Runnable upscalerChanged) {
@@ -1394,19 +1394,19 @@ public final class RtVideoOptions {
             position -> setting.set(DLSS_PRESET_ORDER.get(position)));
     }
 
-    private static final List<String> DENOISER_MODES = List.of("dlss_rr", "avsgf", "svgf", "bmfr");
-
-    /** The explicit denoiser selection. Selecting DLSS RR also activates its mutually exclusive upscaler. */
+    /** The denoiser choices depend on the selected upscaler: RR is available only on DLSS. */
     private static OptionInstance<String> denoiserMode(Runnable onChanged) {
+        List<String> values = RtUpscalerSupport.MODE_DLSS.equals(RtUpscalerSupport.currentUpscalerMode())
+                ? List.of("dlss_rr") : List.of("avsgf", "svgf");
         String initial = RtDenoiserMode.selected().configValue();
-        if (!DENOISER_MODES.contains(initial)) {
-            initial = "svgf";
+        if (!values.contains(initial)) {
+            initial = values.get(0);
         }
         return new OptionInstance<>(
                 "caustica.options.rt.denoiserMode",
                 OptionInstance.cachedConstantTooltip(Component.translatable("caustica.options.rt.denoiserMode.tooltip")),
                 (caption, value) -> Component.translatable("caustica.options.rt.denoiserMode." + value),
-                new OptionInstance.Enum<>(DENOISER_MODES, Codec.STRING),
+                new OptionInstance.Enum<>(values, Codec.STRING),
                 initial,
                 value -> {
                     RtUpscalerSupport.applyDenoiserMode(value);

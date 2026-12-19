@@ -412,9 +412,8 @@
 	"caustica.options.value.microseconds": "%s 微秒",
 	"caustica.options.value.nits": "%s 尼特",
 	"caustica.options.rt.denoiserMode": "降噪器",
-	"caustica.options.rt.denoiserMode.tooltip": "选择光线重建或空时降噪器。AVSGF 会随历史收敛自适应调整方差引导滤波；SVGF 使用固定流程；BMFR 根据深度和法线对块内多项式辐射特征进行回归拟合。",
+	"caustica.options.rt.denoiserMode.tooltip": "选择降噪器。仅当选择 DLSS 作为升频器时才能使用 DLSS RR。AVSGF 会随历史收敛自适应调整方差引导滤波；SVGF 使用固定流程。",
 	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
 	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
-	"caustica.options.rt.denoiserMode.svgf": "SVGF",
-	"caustica.options.rt.denoiserMode.bmfr": "BMFR"
+	"caustica.options.rt.denoiserMode.svgf": "SVGF"
 }

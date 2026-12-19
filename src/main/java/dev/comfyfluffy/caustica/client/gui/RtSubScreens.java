@@ -255,6 +255,7 @@ public final class RtSubScreens {
                 CausticaConfig.Rt.Xess.ENABLED,
                 CausticaConfig.Rt.Xess.QUALITY,
                 CausticaConfig.Rt.Denoise.ENABLED,
+                CausticaConfig.Rt.Denoise.MODE,
                 CausticaConfig.Rt.Omm.ENABLED,
                 CausticaConfig.Rt.Omm.SUBDIVISION);
     }
@@ -269,7 +270,8 @@ public final class RtSubScreens {
                 CausticaConfig.Rt.Fsr.QUALITY,
                 CausticaConfig.Rt.Xess.ENABLED,
                 CausticaConfig.Rt.Xess.QUALITY,
-                CausticaConfig.Rt.Denoise.ENABLED);
+                CausticaConfig.Rt.Denoise.ENABLED,
+                CausticaConfig.Rt.Denoise.MODE);
     }
 
     private static List<CausticaConfig.RuntimeSetting<?>> frameGenSettings() {

@@ -75,8 +75,12 @@ public final class RtUpscalerSupport {
             CausticaConfig.Rt.Denoise.MODE.set("dlss_rr");
             CausticaConfig.Rt.Denoise.ENABLED.set(false);
             CausticaConfig.Rt.Composite.DENOISER.set(true);
-        } else if ("dlss_rr".equals(CausticaConfig.Rt.Denoise.MODE.get())) {
-            CausticaConfig.Rt.Denoise.MODE.set("svgf");
+        } else {
+            // RR has no standalone DLSS-SR mode here; moving to another upscaler must select a
+            // compatible built-in denoiser rather than leaving RR enabled in the config.
+            if ("dlss_rr".equals(CausticaConfig.Rt.Denoise.MODE.get())) {
+                CausticaConfig.Rt.Denoise.MODE.set("avsgf");
+            }
             CausticaConfig.Rt.Denoise.ENABLED.set(true);
         }
     }
@@ -84,6 +88,9 @@ public final class RtUpscalerSupport {
     /** Apply a denoiser choice while keeping the independent FSR/XeSS upscale selection intact. */
     public static void applyDenoiserMode(String mode) {
         boolean rr = "dlss_rr".equals(mode);
+        if (rr && !MODE_DLSS.equals(currentUpscalerMode())) {
+            return;
+        }
         CausticaConfig.Rt.Denoise.MODE.set(mode);
         CausticaConfig.Rt.Denoise.ENABLED.set(!rr);
         CausticaConfig.Rt.Composite.DENOISER.set(true);

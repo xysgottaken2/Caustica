@@ -412,9 +412,8 @@
 	"caustica.options.value.microseconds": "%s us",
 	"caustica.options.value.nits": "%s nits",
 	"caustica.options.rt.denoiserMode": "Denoiser",
-	"caustica.options.rt.denoiserMode.tooltip": "Choose the ray-reconstruction or spatial/temporal denoiser. AVSGF adapts variance-guided filtering as history converges; SVGF uses a fixed variance-guided schedule; BMFR fits block-local polynomial radiance features guided by depth and normals.",
+	"caustica.options.rt.denoiserMode.tooltip": "Choose a denoiser. DLSS RR is available only when DLSS is the selected upscaler. AVSGF adapts variance-guided filtering as history converges; SVGF uses a fixed variance-guided schedule.",
 	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
 	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
-	"caustica.options.rt.denoiserMode.svgf": "SVGF",
-	"caustica.options.rt.denoiserMode.bmfr": "BMFR"
+	"caustica.options.rt.denoiserMode.svgf": "SVGF"
 }
