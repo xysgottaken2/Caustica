@@ -404,8 +404,8 @@ id = "max_bounces"
 name = "Path bounces"
 description = "Maximum number of secondary path-tracing bounces after the primary hit."
 type = "int"
-default = 4
-min = 2
+default = 2
+min = 1
 max = 8
 
 [[options]]
@@ -750,9 +750,9 @@ step = 4.0
 [[options]]
 id = "parallax"
 name = "Parallax occlusion mapping"
-description = "Resource pack height maps carve real relief into surfaces, with [displacement] near the camera as geometry."
+description = "Resource pack height maps carve real relief into surfaces, with [displacement] near the camera as geometry. Off by default: the geometry relief is heavy on older GPUs."
 type = "bool"
-default = true
+default = false
 
 [[options]]
 id = "parallax_strength"

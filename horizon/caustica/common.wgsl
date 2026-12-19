@@ -3,7 +3,7 @@
 
 // ---------------------------------------------------------------- options
 override spp: i32 = 1;
-override max_bounces: i32 = 4;
+override max_bounces: i32 = 2;
 override denoiser: bool = true;
 override debug_view: i32 = 0;
 
@@ -46,7 +46,7 @@ override underwater_blue_tint: f32 = 0.5;
 override underwater_sky: bool = true;
 override underwater_sky_distance: f32 = 128.0;
 
-override parallax: bool = true;
+override parallax: bool = false;
 override parallax_strength: f32 = 1.0;
 override parallax_smoothing: bool = true;
 override parallax_distance: f32 = 64.0;
