@@ -17,8 +17,8 @@ fn caustica_pom(uv_in: vec2<f32>, n: vec3<f32>, t: vec4<f32>, pos: vec3<f32>, di
         return uv_in;
     }
     let cam_dist = length(pos);
-    // [displacement] already put near geometry where the relief lies: a march
-    // there would count the depth twice.
+    // input.displaced is 0 without a [displacement] stage; the guard stays
+    // for a build that adds one back.
     if cam_dist > parallax_distance || displaced > 0.001 {
         return uv_in;
     }
@@ -308,15 +308,4 @@ fn caustica_water(input: MaterialInput, tinted: vec4<f32>, nrm_in: vec3<f32>) ->
     // Deep water with full absorption reads opaque.
     alpha = clamp(max(alpha, 1.0 - exp(-water_len * 0.4)), 0.0, 1.0);
     return Surface(vec4<f32>(max(color, vec3<f32>(0.0)), alpha));
-}
-
-fn displacement(input: DisplacementInput) -> f32 {
-    // Relief as geometry near the camera: the LabPBR height below/above the
-    // flat face, in blocks. Without maps every corner carries the average
-    // height, so a constant offset would detach faces: give no relief.
-    if !parallax || !block_pbr_maps() {
-        return 0.0;
-    }
-    let depth = (0.5 - input.height) * 0.35 * parallax_strength;
-    return clamp(depth, -0.3, 0.3);
 }

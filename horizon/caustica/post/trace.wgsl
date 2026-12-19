@@ -31,7 +31,9 @@ fn direct_light(pos: vec3<f32>, n: vec3<f32>, v: vec3<f32>, smoothness: f32, tag
 
     // NEE over the light sources around the point (ray_lights_near).
     let range = ray_lights_near(pos);
-    let count = min(range.y, 16u);
+    // Nearest 4 lights: each one is a shadow ray per shade, and the light
+    // list's worst case (16) is what made torch-heavy scenes crawl.
+    let count = min(range.y, 4u);
     for (var i = 0u; i < count; i = i + 1u) {
         let idx = ray_light_at(range.x + i);
         if idx == 0xffffffffu {

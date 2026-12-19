@@ -17,10 +17,6 @@ sun = false
 moon = false
 stars = false
 
-[vertex]
-file = "vertex.wgsl"
-name = "Water waves"
-
 [material]
 file = "material.wgsl"
 name = "Caustica terrain"
@@ -47,11 +43,6 @@ jitter = true
 [shadow]
 resolution = 2048
 distance = 128.0
-
-[displacement]
-distance = 32.0
-cells = 16
-option = "parallax"
 
 [ray_tracing]
 lights = true
@@ -597,7 +588,7 @@ step = 1.0
 [[options]]
 id = "water_waves"
 name = "Water waves"
-description = "Waves move the water surface as geometry: they shade it and the rays see them."
+description = "Travelling wave normals on the water surface (the geometry vertex stage was dropped for stability)."
 type = "bool"
 default = true
 
@@ -750,7 +741,7 @@ step = 4.0
 [[options]]
 id = "parallax"
 name = "Parallax occlusion mapping"
-description = "Resource pack height maps carve real relief into surfaces, with [displacement] near the camera as geometry. Off by default: the geometry relief is heavy on older GPUs."
+description = "Resource pack height maps carve relief into surfaces with a parallax occlusion march. Off by default: the march is heavy on older GPUs (the [displacement] geometry stage was dropped for stability)."
 type = "bool"
 default = false
 
