@@ -7,6 +7,7 @@ description = "Horizon port of Caustica: path-traced global illumination over Mi
 authors = ["comfyfluffy", "Caustica contributors"]
 license = "LGPL-3.0-or-later"
 shared = ["common.wgsl"]
+post_opaque = true
 
 [sky]
 file = "sky.wgsl"
@@ -58,8 +59,6 @@ option = "parallax"
 
 [ray_tracing]
 lights = true
-
-post_opaque = true
 
 [budget]
 gpu_ms = 12.0
