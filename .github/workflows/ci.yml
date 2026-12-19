@@ -20,6 +20,7 @@ on:
       - "shaders/**"
       - "src/**"
       - "tools/test_localization.py"
+      - "horizon/**"
   pull_request:
     paths:
       - ".github/workflows/**"
@@ -36,6 +37,7 @@ on:
       - "shaders/**"
       - "src/**"
       - "tools/test_localization.py"
+      - "horizon/**"
   workflow_dispatch:
     inputs:
       full:
@@ -442,4 +444,52 @@ jobs:
             build/libs/*.jar
             !build/libs/*-sources.jar
             build-output.log
+          if-no-files-found: error
+
+  # Horizon port: the caustica shader pack and the caustica-hmod client mod.
+  # horizon-shader check validates the pack (manifest, WGSL, options, budgets);
+  # cargo horizon-mod check builds the wasm mod against the pinned SDK.
+  horizon:
+    name: Horizon pack check and mod build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust (stable + wasm32 target)
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - name: Install horizon-shader (pinned Horizon revision)
+        run: |
+          cargo install --locked --git https://github.com/horizon-rust/horizon \
+            --rev 66f5deab32b84b2d44b2164f75a8c65af8f591c1 horizon-shader-api
+      - name: horizon-shader check (caustica pack)
+        run: horizon-shader check horizon/caustica
+      - name: horizon-shader pack (caustica)
+        run: horizon-shader pack horizon/caustica
+      - name: Install cargo-horizon-mod (pinned Horizon revision)
+        run: |
+          cargo install --locked --git https://github.com/horizon-rust/horizon \
+            --rev 66f5deab32b84b2d44b2164f75a8c65af8f591c1 cargo-horizon-mod
+      - name: cargo horizon-mod check (caustica-hmod)
+        working-directory: horizon/caustica-hmod
+        run: cargo horizon-mod check
+      - name: cargo horizon-mod build --wasm (caustica.hmod)
+        working-directory: horizon/caustica-hmod
+        run: cargo horizon-mod build --wasm
+      - name: Upload the packed shader pack
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: caustica-hshader
+          path: |
+            horizon/caustica-*.hshader
+            horizon/caustica/*.hshader
+            *.hshader
+          if-no-files-found: error
+      - name: Upload the built hmod
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: caustica-hmod
+          path: horizon/caustica-hmod/target/horizon-mod/*.hmod
           if-no-files-found: error
