@@ -20,7 +20,7 @@ public enum RtDenoiserMode {
     }
 
     public static RtDenoiserMode selected() {
-        String configured = CausticaConfig.Rt.Denoise.MODE.value();
+        String configured = CausticaConfig.Rt.Denoise.MODE.get();
         for (RtDenoiserMode mode : values()) {
             if (mode.configValue.equals(configured)) {
                 if (mode == DLSS_RR && (!CausticaConfig.Rt.DlssRr.ENABLED.value()

@@ -75,7 +75,7 @@ public final class RtUpscalerSupport {
             CausticaConfig.Rt.Denoise.MODE.set("dlss_rr");
             CausticaConfig.Rt.Denoise.ENABLED.set(false);
             CausticaConfig.Rt.Composite.DENOISER.set(true);
-        } else if ("dlss_rr".equals(CausticaConfig.Rt.Denoise.MODE.value())) {
+        } else if ("dlss_rr".equals(CausticaConfig.Rt.Denoise.MODE.get())) {
             CausticaConfig.Rt.Denoise.MODE.set("svgf");
             CausticaConfig.Rt.Denoise.ENABLED.set(true);
         }
