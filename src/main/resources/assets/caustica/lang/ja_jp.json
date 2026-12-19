@@ -410,5 +410,10 @@
 	"caustica.options.value.millimetres": "%s mm",
 	"caustica.options.value.pixels": "%s ピクセル",
 	"caustica.options.value.microseconds": "%s マイクロ秒",
-	"caustica.options.value.nits": "%s ニト"
+	"caustica.options.value.nits": "%s ニト",
+	"caustica.options.rt.denoiserMode": "デノイザー",
+	"caustica.options.rt.denoiserMode.tooltip": "デノイザーを選択します。DLSS RR はアップスケーラーに DLSS を選択した場合のみ使用できます。AVSGF は履歴の収束に応じて分散ガイドフィルターを調整し、SVGF は固定スケジュールを使用します。",
+	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
+	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
+	"caustica.options.rt.denoiserMode.svgf": "SVGF"
 }

@@ -410,5 +410,10 @@
 	"caustica.options.value.millimetres": "%s mm",
 	"caustica.options.value.pixels": "%s px",
 	"caustica.options.value.microseconds": "%s µs",
-	"caustica.options.value.nits": "%s nits"
+	"caustica.options.value.nits": "%s nits",
+	"caustica.options.rt.denoiserMode": "Filtro de ruído",
+	"caustica.options.rt.denoiserMode.tooltip": "Escolha um filtro de ruído. O DLSS RR só fica disponível quando o DLSS é o upscaler selecionado. O AVSGF adapta a filtragem guiada por variância conforme o histórico converge; o SVGF usa uma sequência fixa.",
+	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
+	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
+	"caustica.options.rt.denoiserMode.svgf": "SVGF"
 }

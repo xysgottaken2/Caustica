@@ -410,5 +410,10 @@
 	"caustica.options.value.millimetres": "%s мм",
 	"caustica.options.value.pixels": "%s пкс",
 	"caustica.options.value.microseconds": "%s мкс",
-	"caustica.options.value.nits": "%s нит"
+	"caustica.options.value.nits": "%s нит",
+	"caustica.options.rt.denoiserMode": "Деноизер",
+	"caustica.options.rt.denoiserMode.tooltip": "Выберите деноизер. DLSS RR доступен только при выборе DLSS в качестве апскейлера. AVSGF адаптирует фильтрацию по дисперсии по мере стабилизации истории; SVGF использует фиксированный цикл.",
+	"caustica.options.rt.denoiserMode.dlss_rr": "DLSS RR",
+	"caustica.options.rt.denoiserMode.avsgf": "AVSGF",
+	"caustica.options.rt.denoiserMode.svgf": "SVGF"
 }

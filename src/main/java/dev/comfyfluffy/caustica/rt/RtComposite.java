@@ -1407,8 +1407,10 @@ public final class RtComposite {
         // a failure, the slot goes back to SVGF, so SVGF's targets have to exist. Keying the
         // allocation on the option alone left BOTH denoisers inert on a failure, which is why
         // toggling NRD appeared to do nothing at all.
+        RtDenoiserMode denoiserMode = RtDenoiserMode.selected();
         boolean nrdEnabled = !rrEnabled && RtNrdDenoiser.active();
-        boolean svgfEnabled = !rrEnabled && !nrdEnabled && CausticaConfig.Rt.Denoise.ENABLED.value();
+        boolean svgfEnabled = !rrEnabled && !nrdEnabled && CausticaConfig.Rt.Denoise.ENABLED.value()
+                && denoiserMode.usesTemporalVarianceFilter();
         if (output != null && continuationQueue != null
                 && displayImage != null && hdrDisplayImage != null && rrOutput != null && exposure.ready()
                 && displayW == width && displayH == height
@@ -1630,7 +1632,9 @@ public final class RtComposite {
             // They exist because four rounds of fixes reasoned from the source produced no visible
             // change for the user; the filter's state has to be measured in the actual frame.
             boolean svgfDebugView = debugView >= SVGF_DEBUG_FIRST && debugView <= SVGF_DEBUG_LAST;
+            RtDenoiserMode selectedDenoiser = RtDenoiserMode.selected();
             boolean svgfPath = !rrPath && CausticaConfig.Rt.Denoise.ENABLED.value()
+                    && selectedDenoiser.usesTemporalVarianceFilter()
                     && (debugView == 0 || svgfDebugView);
             float jitterX = 0f;
             float jitterY = 0f;
@@ -2035,7 +2039,6 @@ public final class RtComposite {
 
             // Whatever the upscale stage will read. The denoisers replace the raw trace here.
             RtImage upscaleSource = denoisedSource != null ? denoisedSource : output;
-
             // ---- SVGF: the renderer's own denoiser (temporal reprojection with luminance moments,
             // then a variance-guided à-trous cascade). Runs on every non-DLSS path unless NRD took
             // the slot. Its temporal stage integrates the jitter sequence, so — exactly like the
@@ -2119,7 +2122,8 @@ public final class RtComposite {
                                 src.view, dst.view, gViewZ.view, gNormal.view, momentsOut.view,
                                 gAlbedo.view,
                                 SVGF_PHI_LUMINANCE, SVGF_PHI_NORMAL, SVGF_PHI_DEPTH,
-                                extraSkySmooth, lastPass, svgfDebugView ? debugView : 0);
+                                extraSkySmooth, lastPass, svgfDebugView ? debugView : 0,
+                                selectedDenoiser == RtDenoiserMode.AVSGF);
                         VulkanCommandEncoder.memoryBarrier(cmd, stack);
                         if (pass == RtSvgfDenoiser.HISTORY_FEEDBACK_PASS) {
                             // Copy this iteration's colour into the history the next frame reads.
