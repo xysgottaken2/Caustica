@@ -475,7 +475,8 @@ jobs:
 
   # Horizon port: the caustica shader pack and the caustica-hmod client mod.
   # horizon-shader check validates the pack (manifest, WGSL, options, budgets);
-  # cargo horizon-mod check builds the wasm mod against the pinned SDK.
+  # build --wasm compiles against the pinned SDK and writes [wasm]; check then
+  # re-verifies the package (a project without [wasm] fails Package::read).
   horizon:
     name: Horizon pack check and mod build
     runs-on: ubuntu-24.04
@@ -517,18 +518,6 @@ jobs:
         run: |
           cargo install --locked --git https://github.com/horizon-rust/horizon \
             --rev 66f5deab32b84b2d44b2164f75a8c65af8f591c1 cargo-horizon-mod
-      - name: cargo horizon-mod check (caustica-hmod)
-        working-directory: horizon/caustica-hmod
-        run: |
-          set +e
-          set -o pipefail
-          cargo horizon-mod check 2>&1 | tee /tmp/modcheck.log
-          st=$?
-          set -e
-          if [ "$st" -ne 0 ]; then
-            while IFS= read -r line; do echo "::error::$line"; done < /tmp/modcheck.log
-            exit "$st"
-          fi
       - name: cargo horizon-mod build --wasm (caustica.hmod)
         working-directory: horizon/caustica-hmod
         run: |
@@ -539,6 +528,18 @@ jobs:
           set -e
           if [ "$st" -ne 0 ]; then
             while IFS= read -r line; do echo "::error::$line"; done < /tmp/modbuild.log
+            exit "$st"
+          fi
+      - name: cargo horizon-mod check (caustica-hmod)
+        working-directory: horizon/caustica-hmod
+        run: |
+          set +e
+          set -o pipefail
+          cargo horizon-mod check 2>&1 | tee /tmp/modcheck.log
+          st=$?
+          set -e
+          if [ "$st" -ne 0 ]; then
+            while IFS= read -r line; do echo "::error::$line"; done < /tmp/modcheck.log
             exit "$st"
           fi
       - name: Upload the packed shader pack

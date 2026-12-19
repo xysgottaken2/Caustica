@@ -5,4 +5,4 @@ description = "Horizon port of Caustica's client side: the procedural lightning 
 authors = ["comfyfluffy", "Caustica contributors"]
 api = "0.2"
 side = "client"
-capabilities = []
+capabilities = ["registries"]
