@@ -179,21 +179,19 @@ final class RtDenoiserShaderRegressionTest {
 
         assertTrue(reproject.contains("imageStore(momentsOut, pix, vec4(moments, frames, 0.0));"),
                 "the reprojection must store the frame count in the moments texture");
-        // The wavelet no longer reads the count at all: its only consumer was the per-pixel reach
-        // cap, which was the mutating-footprint bug (see svgfCascadeReachIsUniform). The count is
-        // still produced here because the reprojection itself needs it to drive alpha.
-        // The wavelet may read the count ONLY to draw the diagnostic overlay, never to shape the
-        // filter: a per-pixel reach driven by the frame count was the mutating-footprint bug (see
-        // svgfCascadeReachIsUniform). Pin that structurally -- every read must sit after the
-        // debug-mode branch, which runs once at the very end and returns immediately.
-        int momentsRead = atrous.indexOf("imageLoad(moments");
-        if (momentsRead >= 0) {
-            int debugBranch = atrous.indexOf("pc.debugMode != 0");
-            assertTrue(debugBranch >= 0 && momentsRead > debugBranch,
-                    "the wavelet may only read the frame count inside the diagnostic overlay");
-            assertTrue(atrous.indexOf("imageLoad(moments", momentsRead + 1) < 0,
-                    "exactly one frame-count read is allowed, the diagnostic one");
-        }
+        // The regular SVGF path may read the count only for its debug overlay. AVSGF has one
+        // additional intentional consumer: its adaptive edge-stop tightens as temporal confidence
+        // rises. Neither use may drive a per-pixel filter footprint (the old mutating-footprint bug).
+        int adaptiveBranch = atrous.indexOf("if (pc.adaptiveMode != 0)");
+        int adaptiveRead = atrous.indexOf("imageLoad(moments");
+        int debugBranch = atrous.indexOf("pc.debugMode != 0");
+        int debugRead = atrous.indexOf("imageLoad(moments", adaptiveRead + 1);
+        assertTrue(adaptiveBranch >= 0 && adaptiveRead > adaptiveBranch && adaptiveRead < debugBranch,
+                "the AVSGF temporal-confidence read must be isolated inside adaptive mode");
+        assertTrue(debugBranch >= 0 && debugRead > debugBranch,
+                "the later frame-count read must stay inside the diagnostic overlay");
+        assertTrue(atrous.indexOf("imageLoad(moments", debugRead + 1) < 0,
+                "only the AVSGF and diagnostic frame-count reads are allowed");
         assertFalse(atrous.contains("histLen"),
                 "the frame count no longer travels in the history image's alpha channel");
     }
