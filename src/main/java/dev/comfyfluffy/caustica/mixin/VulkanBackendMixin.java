@@ -48,11 +48,11 @@ import java.util.Set;
 @Mixin(VulkanBackend.class)
 public abstract class VulkanBackendMixin {
 	private static final String OUTER_CREATE_DEVICE =
-			"createDevice(Lcom/mojang/renderpearl/api/device/GpuDebugOptions;)Lcom/mojang/renderpearl/api/device/GpuDevice;";
+			"createDevice(Ljava/lang/String;ILcom/mojang/renderpearl/api/device/GpuDebugOptions;)Lcom/mojang/renderpearl/api/device/GpuDevice;";
 	private static final String INNER_CREATE_DEVICE =
 			"createDevice(Lcom/mojang/renderpearl/backend/vulkan/init/FeatureSet;Lcom/mojang/renderpearl/backend/vulkan/VulkanPhysicalDevice;)Lorg/lwjgl/vulkan/VkDevice;";
 
-	// 26.3 VulkanFeature computes the member offset itself (name must name a VkBool32 member of the
+	// 26.4 VulkanFeature computes the member offset itself (name must name a VkBool32 member of the
 	// struct), so only the struct + feature name are needed.
 	private static final List<VulkanFeature> SDK_SHADER_FEATURES = List.of(
 			new VulkanFeature(VulkanFeatureSets.VK10_FEATURES_STRUCT, "shaderStorageImageWriteWithoutFormat"),
@@ -74,7 +74,7 @@ public abstract class VulkanBackendMixin {
 
 	/**
 	 * NVIDIA advertises AMD markers too, but its native diagnostic checkpoints contain better fault
-	 * context. 26.3 picks the checkpoint backend by enabling at most one of the AMD/NV optional
+	 * context. 26.4 picks the checkpoint backend by enabling at most one of the AMD/NV optional
 	 * feature sets (the NV set's own condition already excludes it wherever AMD markers are
 	 * supported), so force the NV set in and the AMD set out on NVIDIA hardware that advertises
 	 * {@code VK_NV_device_diagnostic_checkpoints}.
@@ -107,7 +107,7 @@ public abstract class VulkanBackendMixin {
 	}
 
 	/**
-	 * 26.3 merges vanilla's required + optional feature sets into one {@link FeatureSet} before the
+	 * 26.4 merges vanilla's required + optional feature sets into one {@link FeatureSet} before the
 	 * inner {@code createDevice} call; augment its extension/feature sets with Caustica's additions
 	 * (each still individually support-checked) and composite them back in.
 	 */
@@ -176,7 +176,7 @@ public abstract class VulkanBackendMixin {
 	@Inject(
 			method = OUTER_CREATE_DEVICE,
 			at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/vulkan/VulkanBackend;createVma(Lorg/lwjgl/vulkan/VkDevice;)J"))
-	private void caustica$probeRayTracing(GpuDebugOptions debugOptions,
+	private void caustica$probeRayTracing(String applicationName, int applicationVersion, GpuDebugOptions debugOptions,
 			CallbackInfoReturnable<GpuDevice> cir, @Local VkDevice device) {
 		VulkanDiagnostics.probe(device);
 		RtDeviceBringup.probe(device);

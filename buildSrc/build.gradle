@@ -5,7 +5,7 @@ repositories { mavenCentral() }
 dependencies {
     implementation gradleApi()
     implementation localGroovy()
-    // The 26.3 ABI/hook contracts read resolved bytecode without loading Minecraft.
+    // The 26.4 ABI/hook contracts read resolved bytecode without loading Minecraft.
     implementation 'org.ow2.asm:asm:9.10.1'
     testImplementation platform('org.junit:junit-bom:5.14.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

@@ -34,7 +34,6 @@ import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
-import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.client.renderer.block.FluidStateModelSet;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -818,16 +817,17 @@ final class RtTerrainMesher {
         TextureAtlasSprite sprite;
     }
 
-    /** Append one triangle's 3 corner UVs (6 floats) from packed UVPairs. UVPair packs u in the high 32
-     *  bits, v in the low 32 (atlas-space, no sprite remap needed). */
+    /** Append one triangle's 3 corner UVs (6 floats) from packed UVPairs (atlas-space, no sprite remap
+     *  needed). Unpacked via the vanilla accessors: UVPair's bit layout flipped in 26.4 (v moved to the
+     *  high 32 bits), so manual shifts silently transpose every UV. */
     private static void addTriUv(Geom g, long pa, long pb, long pc) {
         FloatArrayList c = g.cornerUv;
-        c.add(Float.intBitsToFloat((int) (pa >>> 32)));
-        c.add(Float.intBitsToFloat((int) pa));
-        c.add(Float.intBitsToFloat((int) (pb >>> 32)));
-        c.add(Float.intBitsToFloat((int) pb));
-        c.add(Float.intBitsToFloat((int) (pc >>> 32)));
-        c.add(Float.intBitsToFloat((int) pc));
+        c.add(UVPair.unpackU(pa));
+        c.add(UVPair.unpackV(pa));
+        c.add(UVPair.unpackU(pb));
+        c.add(UVPair.unpackV(pb));
+        c.add(UVPair.unpackU(pc));
+        c.add(UVPair.unpackV(pc));
     }
 
     /** Append one triangle's 3 corner UVs (6 floats) from float u,v pairs (fluid path). */
@@ -842,8 +842,8 @@ final class RtTerrainMesher {
     }
 
     /**
-     * Captures the quads {@link FluidRenderer} emits (water/lava) into the current section's mesh. It
-     * is both the {@link FluidRenderer.Output} and the {@link VertexConsumer} it hands back. Vertices
+     * Captures the quads {@link RtFluidMesher} emits (water/lava) into the current section's mesh. It
+     * is both the {@link RtFluidMesher.Output} and the {@link VertexConsumer} it hands back. Vertices
      * arrive in groups of 4 (one quad) via the bulk {@code addVertex}; we keep position + atlas UV,
      * compute a geometric normal (sign is irrelevant — the closest-hit flips it toward the viewer), and
      * emit two triangles like {@link QuadCapture}. Coords are already section-local (FluidRenderer uses
@@ -854,7 +854,7 @@ final class RtTerrainMesher {
      * tracer treats them as a smooth dielectric (Fresnel reflection + refraction + Beer–Lambert
      * absorption). Lava keeps {@code tint.w == 0.0} and stays an opaque emitter.
      */
-    private static final class FluidCapture implements VertexConsumer, FluidRenderer.Output {
+    private static final class FluidCapture implements VertexConsumer, RtFluidMesher.Output {
         SectionMesh cur;     // set before each section
         RtMaterialRegistry.Snapshot materials;
         float emission;      // set per fluid block (lava = 1, water = 0)

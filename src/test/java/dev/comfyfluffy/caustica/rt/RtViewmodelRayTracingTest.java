@@ -44,7 +44,7 @@ final class RtViewmodelRayTracingTest {
     private static final Path HAND_MIXIN = REPO_ROOT.resolve(
             "src/main/java/dev/comfyfluffy/caustica/mixin/FirstPersonHandsAndItemsRendererMixin.java");
     private static final Path MIXINS_JSON = REPO_ROOT.resolve("src/main/resources/caustica.mixins.json");
-    private static final Path ABI = REPO_ROOT.resolve("docs/minecraft-26.3-abi.tsv");
+    private static final Path ABI = REPO_ROOT.resolve("docs/minecraft-26.4-abi.tsv");
 
     /**
      * The hand's instance mask must be a bit nothing else owns, and every default instance mask must leave it

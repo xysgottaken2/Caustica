@@ -15,7 +15,7 @@ on:
       - "gradlew"
       - "gradlew.bat"
       - "buildSrc/**"
-      - "docs/minecraft-26.3-abi.tsv"
+      - "docs/minecraft-26.4-abi.tsv"
       - "native/**"
       - "shaders/**"
       - "src/**"
@@ -31,7 +31,7 @@ on:
       - "gradlew"
       - "gradlew.bat"
       - "buildSrc/**"
-      - "docs/minecraft-26.3-abi.tsv"
+      - "docs/minecraft-26.4-abi.tsv"
       - "native/**"
       - "shaders/**"
       - "src/**"
@@ -66,7 +66,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Fast lane: Java 26.3 compile, unit tests, ABI/hook contracts and the packaged JAR.
+  # Fast lane: Java 26.4 compile, unit tests, ABI/hook contracts and the packaged JAR.
   # No GPU and no Vulkan device is touched: CI cannot validate rendering behaviour.
   jvm:
     name: JVM, ABI and JAR checks (no GPU)
@@ -98,7 +98,7 @@ jobs:
       - name: Test the ABI verifier and hook contracts (synthetic classfiles)
         run: ./gradlew --no-daemon -p buildSrc test
       # Each stage is its own step: the failing step name is the first diagnostic, before any log.
-      - name: Compile the mod against Minecraft 26.3
+      - name: Compile the mod against Minecraft 26.4
         run: |
           set -o pipefail
           : > build-output.log
@@ -107,7 +107,7 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon test 2>&1 | tee -a build-output.log
-      - name: Verify the 26.3 ABI contract and hook call sites
+      - name: Verify the 26.4 ABI contract and hook call sites
         run: |
           set -o pipefail
           ./gradlew --no-daemon verifyMinecraftAbi 2>&1 | tee -a build-output.log
@@ -148,6 +148,10 @@ jobs:
           repository: NVIDIA/DLSS
           ref: ${{ env.DLSS_SDK_REF }}
           path: ${{ env.DLSS_SDK_PATH }}
+      # setup-vulkan-sdk's Windows prerequisite step runs `unzip`; recent runner images omit it.
+      - name: Ensure unzip (Vulkan setup prerequisite)
+        shell: pwsh
+        run: choco install unzip -y --no-progress
       - name: Setup Vulkan SDK
         uses: humbletim/setup-vulkan-sdk@v1.2.1
         with:

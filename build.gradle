@@ -4,7 +4,7 @@ import groovy.json.JsonSlurper
 import java.util.zip.ZipFile
 
 plugins {
-	// No-remap plugin: Minecraft 26.3 is distributed with official (readable) names.
+	// No-remap plugin: Minecraft 26.4 is distributed with official (readable) names.
 	id "net.fabricmc.fabric-loom" version "${loom_version}"
 	id "maven-publish"
 }
@@ -523,7 +523,7 @@ sourceSets.main.resources.srcDir(files(xessNativeGenRoot).builtBy(bundleXessNati
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 25
 	it.options.encoding = "UTF-8"
-	// Keep going past the default 100 diagnostics: the 26.2 → 26.3 port is verified by CI.
+	// Keep going past the default 100 diagnostics: the 26.3 → 26.4 port is verified by CI.
 	it.options.compilerArgs += ["-Xmaxerrs", "500"]
 }
 
@@ -557,13 +557,13 @@ publishing {
 	}
 }
 
-// ===== 26.3 integration verification (ported from the previous bootstrap) =====
+// ===== 26.4 integration verification (ported from the previous bootstrap) =====
 // These tasks inspect resolved bytecode and the packaged JAR only; they never load Vulkan or a GPU.
 tasks.register("verifyMinecraftAbi", VerifyMinecraftAbi) {
 	group = "verification"
-	description = "Checks the researched 26.3 integration points against resolved classfiles; does not load Vulkan."
+	description = "Checks the researched 26.4 integration points against resolved classfiles; does not load Vulkan."
 	minecraftClasspath.from(configurations.compileClasspath)
-	contractFile.set(layout.projectDirectory.file("docs/minecraft-26.3-abi.tsv"))
+	contractFile.set(layout.projectDirectory.file("docs/minecraft-26.4-abi.tsv"))
 	reportFile.set(layout.buildDirectory.file("reports/minecraft-abi.txt"))
 }
 

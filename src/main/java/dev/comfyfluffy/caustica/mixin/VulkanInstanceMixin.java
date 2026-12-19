@@ -35,8 +35,9 @@ public abstract class VulkanInstanceMixin {
 	private Set<String> enabledExtensions;
 
 	@Inject(method = "<init>", at = @At(value = "INVOKE", target = "Ljava/util/Set;size()I"))
-	private void caustica$addColorSpaceExtension(int debugVerbosity, boolean wantsDebugLabels, boolean validation,
-			CallbackInfo ci, @Local(ordinal = 0) Set<String> availableExtensions) {
+	private void caustica$addColorSpaceExtension(String applicationName, int applicationVersion, int debugVerbosity,
+			boolean wantsDebugLabels, boolean validation, CallbackInfo ci,
+			@Local(ordinal = 0) Set<String> availableExtensions) {
 		if (availableExtensions.contains(SWAPCHAIN_COLORSPACE)) {
 			if (this.enabledExtensions.add(SWAPCHAIN_COLORSPACE)) {
 				CausticaMod.LOGGER.info("Enabling instance extension {} for HDR swapchain color spaces", SWAPCHAIN_COLORSPACE);

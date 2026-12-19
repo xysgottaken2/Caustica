@@ -1174,8 +1174,10 @@ public final class RtComposite {
     /** Vulkan image-view of the vanilla celestials atlas (sun + moon-phase sprites), or 0 if unavailable. */
     private static long celestialsAtlasView() {
         try {
-            GpuTextureView view = Minecraft.getInstance().getAtlasManager()
-                    .getAtlasOrThrow(AtlasIds.CELESTIALS).getTextureView();
+            GpuTextureView view = Minecraft.getInstance().getTextureManager()
+                    .getTexture(Minecraft.getInstance().getAtlasManager()
+                            .getAtlasOrThrow(AtlasIds.CELESTIALS).location())
+                    .textureView();
             return vkImageView(view);
         } catch (Exception e) {
             return 0L;
@@ -2322,7 +2324,7 @@ public final class RtComposite {
                 if (progresses == null || progresses.isEmpty()) {
                     continue;
                 }
-                int stage = Mth.clamp(progresses.last().getProgress(), 0, 9);
+                int stage = Math.clamp(progresses.last().getProgress(), 0, 9);
                 BlockPos pos = BlockPos.of(entry.getLongKey());
                 int slot = RtEntityTextures.INSTANCE.slotFor(ModelBakery.DESTROY_TYPES.get(stage));
                 result[count++] = new BreakEntry(new Int4(
@@ -2773,7 +2775,7 @@ public final class RtComposite {
     /**
      * Standard sRGB-to-linear decode — the same curve the material compiler uses
      * (RtMaterialTextureData keeps it package-private, so the one duplicate lives here rather than
-     * widening that class's visibility for a single caller). The 26.3 environment color attributes
+     * widening that class's visibility for a single caller). The 26.4 environment color attributes
      * carry sRGB-encoded 0..1 vectors (raw /255 of the same hex colors), so decoding still applies.
      */
     private static float srgbToLinear(float v) {
@@ -3144,7 +3146,7 @@ public final class RtComposite {
 
     private static long blockAlbedoAtlasView() {
         GpuTextureView view = Minecraft.getInstance().getTextureManager()
-                .getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
+                .getTexture(TextureAtlas.LOCATION_BLOCKS).textureView();
         return vkImageView(view);
     }
 

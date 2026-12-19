@@ -1,4 +1,4 @@
-# Caustica — Minecraft 26.3
+# Caustica — Minecraft 26.4
 
 Hardware-ray-traced renderer for Minecraft's Vulkan backend. It replaces the vanilla world view
 with path tracing and the vendor upscaling/denoising stack (DLSS Ray Reconstruction, DLSS Frame
@@ -38,16 +38,16 @@ Generation, FSR 3, XeSS, SVGF) while keeping Minecraft's UI and gameplay intact.
 
 ## Installation
 
-1. Install Fabric Loader **0.19.5** for Minecraft **26.3**.
-2. Install **Fabric API 0.161.0+26.3**.
+1. Install Fabric Loader **0.20.1** for Minecraft **26.4**.
+2. Install **Fabric API 0.170.0+26.4.1**.
 3. Put the Caustica JAR in your Minecraft `mods` folder.
 4. Launch the game with the Vulkan graphics backend.
 
 ## Building
 
 Requires **JDK 25** and the SPIR-V shader toolchain (`glslangValidator`, `slangc`, `spirv-val`) —
-either from the Vulkan SDK (`VULKAN_SDK`) or on `PATH`. Gradle **9.7.0**, Loom **1.18.2**
-(no-remap mode: 26.3 ships official names), Loader **0.19.5** and Fabric API **0.161.0+26.3** are
+either from the Vulkan SDK (`VULKAN_SDK`) or on `PATH`. Gradle **9.8.0**, Loom **1.19.7**
+(no-remap mode: 26.4 ships official names), Loader **0.20.1** and Fabric API **0.170.0+26.4.1** are
 pinned in `gradle.properties`.
 
 ```sh

@@ -27,6 +27,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
@@ -42,9 +44,10 @@ public abstract class GameRendererMixin {
 	/** Vanilla's fixed viewmodel FOV, per {@code Camera.calculateHudFov()}. */
 	private static final float CAUSTICA$VANILLA_HAND_FOV = 70.0f;
 
-	/** The 5-arg color+depth render-pass overload the hand / screen-effect passes are built with. */
+	/** The varargs color+depth render-pass overload the hand / screen-effect passes are built with
+	 *  (26.4 passes a {@code RenderPassLayout} then the color view and the depth view as the varargs). */
 	private static final String CREATE_COLOR_DEPTH_PASS =
-			"Lcom/mojang/renderpearl/api/commands/CommandEncoder;createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/Optional;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/renderpearl/api/commands/RenderPass;";
+			"Lcom/mojang/renderpearl/api/commands/CommandEncoder;createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/renderpearl/api/pipeline/RenderPassLayout;Lcom/mojang/renderpearl/api/textures/GpuTextureView;[Lcom/mojang/renderpearl/api/textures/GpuTextureView;)Lcom/mojang/renderpearl/api/commands/RenderPass;";
 
 	@Shadow
 	@Final
@@ -95,40 +98,32 @@ public abstract class GameRendererMixin {
 
 	// Redirect the held-item/hand render into the combined UI overlay. SDR and HDR then feed DLSS-FG the same
 	// shape: hudless excludes the screen-fixed hand, while pUI carries hand + screen effects + GUI overlays.
-	// (26.3 has no render-system output overrides, so the pass's own color/depth view arguments are swapped
+	// (26.4 has no render-system output overrides, so the pass's own color/depth view arguments are swapped
 	// for the overlay's; no pairing call is needed, so nothing can leak if the hand render throws.)
-	@ModifyArg(method = "renderItemInHand",
-			at = @At(value = "INVOKE", target = CREATE_COLOR_DEPTH_PASS),
-			index = 1)
-	private GpuTextureView caustica$redirectHandColorToOverlay(GpuTextureView colorTextureView) {
-		return RtUiOverlay.redirectColor(colorTextureView);
-	}
-
-	@ModifyArg(method = "renderItemInHand",
-			at = @At(value = "INVOKE", target = CREATE_COLOR_DEPTH_PASS),
-			index = 3)
-	private GpuTextureView caustica$redirectHandDepthToOverlay(GpuTextureView depthTextureView) {
-		return RtUiOverlay.redirectDepth(depthTextureView);
+	@ModifyArgs(method = "renderItemInHand",
+			at = @At(value = "INVOKE", target = CREATE_COLOR_DEPTH_PASS))
+	private void caustica$redirectHandPassViews(Args args) {
+		args.set(2, RtUiOverlay.redirectColor(args.get(2)));
+		GpuTextureView[] attachmentViews = args.get(3);
+		if (attachmentViews.length > 0) {
+			attachmentViews[0] = RtUiOverlay.redirectDepth(attachmentViews[0]);
+		}
 	}
 
 	// Redirect the screen-effect flush (fire, underwater, view-blocking-block overlays submitted by
 	// ScreenEffectRenderer.submit) into the same combined UI overlay as the hand. This is the createRenderPass
 	// call in the "screenEffects" section of render3dHud — distinct from the one inside renderItemInHand,
-	// and from integrate3DHudDepth (which uses the descriptor overload and runs before the hand, untouched).
+	// and from integrate3DHudDepth (a 3-view varargs call with no extra attachment, untouched).
 	// The spyglass scope and worn-pumpkin blur are drawn by the GUI/HUD instead, so they already reach the
 	// overlay via the GuiRenderer redirect.
-	@ModifyArg(method = "render3dHud",
-			at = @At(value = "INVOKE", target = CREATE_COLOR_DEPTH_PASS),
-			index = 1)
-	private GpuTextureView caustica$redirectScreenEffectsColorToOverlay(GpuTextureView colorTextureView) {
-		return RtUiOverlay.redirectColor(colorTextureView);
-	}
-
-	@ModifyArg(method = "render3dHud",
-			at = @At(value = "INVOKE", target = CREATE_COLOR_DEPTH_PASS),
-			index = 3)
-	private GpuTextureView caustica$redirectScreenEffectsDepthToOverlay(GpuTextureView depthTextureView) {
-		return RtUiOverlay.redirectDepth(depthTextureView);
+	@ModifyArgs(method = "render3dHud",
+			at = @At(value = "INVOKE", target = CREATE_COLOR_DEPTH_PASS))
+	private void caustica$redirectScreenEffectsPassViews(Args args) {
+		args.set(2, RtUiOverlay.redirectColor(args.get(2)));
+		GpuTextureView[] attachmentViews = args.get(3);
+		if (attachmentViews.length > 0) {
+			attachmentViews[0] = RtUiOverlay.redirectDepth(attachmentViews[0]);
+		}
 	}
 
 	// Safety net only: the primary end-of-window is caustica$endWorldScaleBeforeHand
@@ -245,7 +240,7 @@ public abstract class GameRendererMixin {
 	/**
 	 * {@code GameRenderer.bobHurt} / {@code bobView} are private and read the camera render state directly.
 	 * Invoking them is the only way to keep the tilt and bob identical without copying their math, which
-	 * would silently drift on the next game update; {@code docs/minecraft-26.3-abi.tsv} pins both signatures
+	 * would silently drift on the next game update; {@code docs/minecraft-26.4-abi.tsv} pins both signatures
 	 * so a rename breaks the build instead of the pose.
 	 */
 	@Invoker("bobHurt")

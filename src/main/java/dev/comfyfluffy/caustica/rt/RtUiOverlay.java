@@ -10,7 +10,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -18,6 +18,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * HDR Phase 2 (step A) — transparent final-UI overlay. World-space overlay features and the vanilla GUI/HUD
@@ -50,7 +51,7 @@ public final class RtUiOverlay {
             .withBindGroupLayout(BindGroupLayouts.GLOBALS)
             .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
             .withColorTargetState(new ColorTargetState(
-                    Optional.of(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_COLOR))
+                    Optional.of(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA), ColorTargetState.WRITE_COLOR))
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .build();
 
@@ -181,7 +182,7 @@ public final class RtUiOverlay {
     }
 
     /**
-     * 26.3 has no render-system output overrides; the held-item/hand and fire/underwater/view-blocking
+     * 26.4 has no render-system output overrides; the held-item/hand and fire/underwater/view-blocking
      * screen-effect passes are redirected into the overlay by {@code GameRendererMixin} argument redirects
      * on their {@code createRenderPass} calls instead. Both share the overlay's color+depth (cleared once
      * per frame), matching vanilla where hand and screen effects share the main target's depth without a
@@ -240,10 +241,10 @@ public final class RtUiOverlay {
             return;
         }
         CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
-        try (RenderPass pass = enc.createRenderPass(() -> "UI overlay composite", main.getColorTextureView(), Optional.empty())) {
+        try (RenderPass pass = enc.createRenderPass(() -> "UI overlay composite", RenderPassLayouts.COLOR_ONLY, main.getColorTextureView(), Optional.empty())) {
             // Re-resolved every frame (cheap cache lookup): vanilla rebuilds its pipeline caches on
             // resource reload, so a pinned CompiledRenderPipeline could go stale after F3+T.
-            pass.setPipeline(RenderSystem.getCompiledPipeline(COMPOSITE_PIPELINE));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(COMPOSITE_PIPELINE, pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("InSampler", overlay.getColorTextureView(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));

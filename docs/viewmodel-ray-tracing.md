@@ -227,7 +227,7 @@ máscaras, `geomFlags`) · `rt/entity/RtEntityCollector` (contador de descartes)
 (máscara padrão) · `rt/RtComposite` (lane do WorldPush) · `mixin/GameRendererMixin` (seam +
 `@Invoker`) · `mixin/FirstPersonHandsAndItemsRendererMixin` (novo) · `client/WorldRenderScaler`
 (consulta da janela) · `shaders/world/{world_common,trace,world.rchit,world.rgen,world_primary.rgen}.slang`
-· UI (`RtVideoOptions`, `RtSubScreens`, 11 arquivos de lang) · `docs/minecraft-26.3-abi.tsv` ·
+· UI (`RtVideoOptions`, `RtSubScreens`, 11 arquivos de lang) · `docs/minecraft-26.4-abi.tsv` ·
 `RtViewmodelRayTracingTest` + `RtShaderConstantMirrorTest`.
 
 ## O que ainda não foi verificado

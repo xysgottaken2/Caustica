@@ -272,7 +272,7 @@ public final class RtWeatherCapture {
      * attenuation, and reshaping <em>that</em> is what would make the sky lag the storm.
      */
     private static float visualIntensity(float rainLevel) {
-        float t = Mth.clamp(rainLevel, 0.0f, 1.0f);
+        float t = Math.clamp(rainLevel, 0.0f, 1.0f);
         if (t <= 0.0f) {
             return 0.0f; // no storm at all: the only case that draws nothing
         }
@@ -398,8 +398,8 @@ public final class RtWeatherCapture {
             // table centre. Columns beyond the table (a radius option larger than 16) would index out of
             // bounds, so clamp — vanilla's radius maxes at 10 and never hits this, but a modded/config
             // value must not crash the renderer.
-            int tableX = Mth.clamp(column.x() - camFloorX + HALF_RAIN_TABLE_SIZE, 0, RAIN_TABLE_SIZE - 1);
-            int tableZ = Mth.clamp(column.z() - camFloorZ + HALF_RAIN_TABLE_SIZE, 0, RAIN_TABLE_SIZE - 1);
+            int tableX = Math.clamp(column.x() - camFloorX + HALF_RAIN_TABLE_SIZE, 0, RAIN_TABLE_SIZE - 1);
+            int tableZ = Math.clamp(column.z() - camFloorZ + HALF_RAIN_TABLE_SIZE, 0, RAIN_TABLE_SIZE - 1);
             int index = tableZ * RAIN_TABLE_SIZE + tableX;
 
             float halfSizeX = columnSizeX[index] / 2.0f;

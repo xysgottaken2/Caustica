@@ -1,11 +1,11 @@
 # Static-research candidates; verifyMinecraftAbi must confirm these in resolved bytecode.
 # owner<TAB>M or F<TAB>member<TAB>JVM descriptor
-com/mojang/renderpearl/backend/vulkan/VulkanBackend	M	createDevice	(Lcom/mojang/renderpearl/api/device/GpuDebugOptions;)Lcom/mojang/renderpearl/api/device/GpuDevice;
+com/mojang/renderpearl/backend/vulkan/VulkanBackend	M	createDevice	(Ljava/lang/String;ILcom/mojang/renderpearl/api/device/GpuDebugOptions;)Lcom/mojang/renderpearl/api/device/GpuDevice;
 com/mojang/renderpearl/backend/vulkan/VulkanBackend	M	createDevice	(Lcom/mojang/renderpearl/backend/vulkan/init/FeatureSet;Lcom/mojang/renderpearl/backend/vulkan/VulkanPhysicalDevice;)Lorg/lwjgl/vulkan/VkDevice;
 com/mojang/renderpearl/backend/vulkan/VulkanBackend	M	createVma	(Lorg/lwjgl/vulkan/VkDevice;)J
 com/mojang/renderpearl/backend/vulkan/VulkanBackend	M	findPhysicalDevice	(Lcom/mojang/renderpearl/backend/vulkan/VulkanInstance;Ljava/util/Set;Ljava/util/Set;)Lcom/mojang/renderpearl/backend/vulkan/VulkanPhysicalDevice;
 com/mojang/renderpearl/backend/vulkan/VulkanBackend	M	loadLibrary	()V
-com/mojang/renderpearl/backend/vulkan/VulkanInstance	M	<init>	(IZZ)V
+com/mojang/renderpearl/backend/vulkan/VulkanInstance	M	<init>	(Ljava/lang/String;IIZZ)V
 com/mojang/renderpearl/backend/vulkan/VulkanInstance	M	vkInstance	()Lorg/lwjgl/vulkan/VkInstance;
 com/mojang/renderpearl/backend/vulkan/VulkanFeatureSets	M	optionalFeatureSets	()Ljava/util/Set;
 com/mojang/renderpearl/backend/vulkan/VulkanPhysicalDevice	M	vkPhysicalDevice	()Lorg/lwjgl/vulkan/VkPhysicalDevice;
@@ -28,7 +28,7 @@ net/minecraft/client/renderer/GameRenderer	M	render	()V
 net/minecraft/client/renderer/GameRenderer	M	renderLevel	()V
 net/minecraft/client/renderer/GameRenderer	M	renderItemInHand	(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lcom/mojang/renderpearl/api/textures/GpuTextureView;)V
 net/minecraft/client/renderer/GameRenderer	M	mainRenderTarget	()Lcom/mojang/blaze3d/pipeline/RenderTarget;
-net/minecraft/client/renderer/LevelRenderer	M	render	(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V
+net/minecraft/client/renderer/LevelRenderer	M	render	(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Z)V
 net/minecraft/client/renderer/chunk/SectionRenderDispatcher	M	uploadTerrainBuffersToGpu	()V
 net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection	M	reset	()V
 net/minecraft/client/renderer/state/level/CameraRenderState	F	projectionMatrix	Lorg/joml/Matrix4f;
@@ -57,16 +57,15 @@ net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection	M	getS
 net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSectionBufferSlice	M	vertexBuffer	()Lcom/mojang/renderpearl/api/buffers/GpuBuffer;
 net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSectionBufferSlice	M	vertexBufferOffset	()J
 net/minecraft/client/renderer/chunk/SectionMesh	M	getSectionDraw	(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;)Lnet/minecraft/client/renderer/chunk/SectionMesh$SectionDraw;
-net/minecraft/client/renderer/chunk/ChunkSectionLayer	M	vertexFormat	()Lcom/mojang/renderpearl/api/vertex/VertexFormat;
 com/mojang/renderpearl/backend/vulkan/VulkanGpuBuffer	M	vkBuffer	()J
 net/minecraft/client/renderer/LevelRenderer	M	extractSectionDrawGroups	(ZLjava/util/List;Ljava/util/Map;)I
 net/minecraft/client/renderer/LevelRenderer	F	gameRenderer	Lnet/minecraft/client/renderer/GameRenderer;
 net/minecraft/client/renderer/LevelRenderer	F	sectionRenderDispatcher	Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;
 net/minecraft/client/renderer/chunk/CompiledSectionMesh	M	isVertexBufferUploaded	(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;)Z
 net/minecraft/client/renderer/chunk/CompiledSectionMesh	M	isIndexBufferUploaded	(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;)Z
-net/minecraft/client/renderer/chunk/ChunkSectionLayer	M	pipeline	(Z)Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;
-com/mojang/renderpearl/api/pipeline/RenderPipeline	M	getVertexFormatBinding	(I)Lcom/mojang/renderpearl/api/vertex/VertexFormat;
-net/minecraft/client/renderer/chunk/ChunkSectionsToRender	M	renderGroup	(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Z)V
+net/minecraft/client/renderer/chunk/ChunkSectionLayer	M	pipeline	(ZZZZLnet/minecraft/client/renderer/oit/OitStage;Z)Lcom/mojang/blaze3d/pipeline/RenderPipeline;
+com/mojang/blaze3d/pipeline/RenderPipeline	M	getVertexFormatBinding	(I)Lcom/mojang/blaze3d/vertex/VertexFormat;
+net/minecraft/client/renderer/chunk/ChunkSectionsToRender	M	renderGroup	(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZZ)V
 net/minecraft/client/renderer/chunk/ChunkSectionLayerGroup	F	OPAQUE	Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;
 com/mojang/renderpearl/backend/vulkan/VulkanGpuTextureView	M	texture	()Lcom/mojang/renderpearl/backend/vulkan/VulkanGpuTexture;
 com/mojang/renderpearl/backend/vulkan/VulkanGpuTextureView	M	isClosed	()Z
@@ -96,7 +95,7 @@ net/minecraft/client/renderer/block/ModelBlockRenderer	M	putQuadWithTint	(Lnet/m
 net/minecraft/client/renderer/block/ModelBlockRenderer	F	tintCacheValue	I
 net/minecraft/client/renderer/block/ModelBlockRenderer	F	quadInstance	Lcom/mojang/blaze3d/vertex/QuadInstance;
 net/minecraft/client/renderer/block/BlockQuadOutput	M	put	(FFFLnet/minecraft/client/resources/model/geometry/BakedQuad;Lcom/mojang/blaze3d/vertex/QuadInstance;)V
-com/mojang/blaze3d/vertex/QuadInstance	M	getColor	(I)I
+com/mojang/blaze3d/vertex/QuadInstance	M	getColor	()I
 net/minecraft/client/resources/model/geometry/BakedQuad	M	packedUV	(I)J
 net/minecraft/client/resources/model/geometry/BakedQuad	M	direction	()Lnet/minecraft/core/Direction;
 net/minecraft/client/resources/model/geometry/BakedQuad	M	materialInfo	()Lnet/minecraft/client/resources/model/geometry/BakedQuad$MaterialInfo;
@@ -109,13 +108,13 @@ net/minecraft/client/renderer/texture/SpriteContents	M	name	()Lnet/minecraft/res
 net/minecraft/client/model/geom/builders/UVPair	M	unpackU	(J)F
 net/minecraft/client/model/geom/builders/UVPair	M	unpackV	(J)F
 
-# Full CUTOUT: same extraction path, actual layer/group/pipelines; no CUTOUT_MIPPED layer in 26.3.
+# Full CUTOUT: same extraction path, actual layer/group/pipelines; no CUTOUT_MIPPED layer in 26.4.
+# 26.4 builds terrain pipelines dynamically via RenderPipelines.terrain(TerrainParameters).
 net/minecraft/client/renderer/chunk/ChunkSectionLayer	F	CUTOUT	Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;
 net/minecraft/client/renderer/chunk/ChunkSectionLayer	M	byTransparency	(Lcom/mojang/blaze3d/platform/Transparency;)Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;
 net/minecraft/client/renderer/chunk/ChunkSectionLayerGroup	M	layers	()[Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;
-net/minecraft/client/renderer/RenderPipelines	F	CUTOUT_TERRAIN	Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;
-net/minecraft/client/renderer/RenderPipelines	F	CUTOUT_TERRAIN_MULTIDRAW	Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;
-com/mojang/renderpearl/api/pipeline/RenderPipeline	M	isCull	()Z
+net/minecraft/client/renderer/pipeline/RenderPipelines	M	terrain	(Lnet/minecraft/client/renderer/pipeline/RenderPipelines$TerrainParameters;)Lcom/mojang/blaze3d/pipeline/RenderPipeline;
+com/mojang/blaze3d/pipeline/RenderPipeline	M	isCull	()Z
 net/minecraft/client/renderer/texture/SpriteContents	M	transparency	()Lcom/mojang/blaze3d/platform/Transparency;
 
 # TRANSLUCENT: original sorted index slices and emitted fluid attributes (0.8.0).
@@ -133,10 +132,8 @@ net/minecraft/client/renderer/block/FluidRenderer	M	tesselate	(Lnet/minecraft/cl
 net/minecraft/client/renderer/block/FluidRenderer	M	vertex	(Lcom/mojang/blaze3d/vertex/VertexConsumer;FFFIFFI)V
 net/minecraft/client/renderer/block/FluidStateModelSet	M	get	(Lnet/minecraft/world/level/material/FluidState;)Lnet/minecraft/client/renderer/block/FluidModel;
 net/minecraft/client/renderer/block/FluidModel	M	layer	()Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;
-net/minecraft/client/renderer/RenderPipelines	F	TRANSLUCENT_TERRAIN	Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;
-net/minecraft/client/renderer/RenderPipelines	F	TRANSLUCENT_TERRAIN_MULTIDRAW	Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;
 
-# Entity normal feature pipeline, 26.3. No SectionMesh assumptions.
+# Entity normal feature pipeline, 26.4. No SectionMesh assumptions.
 net/minecraft/client/renderer/entity/EntityRenderer	M	extractRenderState	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;F)V
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	M	submit	(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lnet/minecraft/client/renderer/state/level/CameraRenderState;DDDLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V
 net/minecraft/client/model/geom/ModelPart	M	compile	(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V
@@ -153,19 +150,19 @@ net/minecraft/client/renderer/StagedVertexBuffer	M	getVertexBuilder	(Lnet/minecr
 net/minecraft/client/renderer/StagedVertexBuffer	M	uploadDrawsToBuffers	(Lcom/mojang/renderpearl/api/device/GpuDevice;Ljava/util/List;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;II)V
 net/minecraft/client/renderer/StagedVertexBuffer$Draw	F	vertexOffset	I
 net/minecraft/client/renderer/StagedVertexBuffer$Draw	F	vertexCount	I
-net/minecraft/client/renderer/StagedVertexBuffer$Draw	F	format	Lcom/mojang/renderpearl/api/vertex/VertexFormat;
+net/minecraft/client/renderer/StagedVertexBuffer$Draw	F	format	Lcom/mojang/blaze3d/vertex/VertexFormat;
 net/minecraft/client/renderer/StagedVertexBuffer$Draw	F	primitiveTopology	Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;
 com/mojang/blaze3d/vertex/BufferBuilder	F	vertices	I
 com/mojang/blaze3d/vertex/VertexConsumer	M	putBakedQuad	(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lnet/minecraft/client/resources/model/geometry/BakedQuad;Lcom/mojang/blaze3d/vertex/QuadInstance;)V
 net/minecraft/client/renderer/rendertype/RenderType	M	prepare	()Lnet/minecraft/client/renderer/rendertype/PreparedRenderType;
-net/minecraft/client/renderer/rendertype/PreparedRenderType	M	draw	(Lnet/minecraft/client/renderer/StagedVertexBuffer$ExecuteInfo;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V
+net/minecraft/client/renderer/rendertype/PreparedRenderType	M	draw	(Lnet/minecraft/client/renderer/StagedVertexBuffer$ExecuteInfo;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V
 com/mojang/blaze3d/systems/RenderSystem	F	isRenderingLevel	Z
 net/minecraft/client/renderer/feature/ModelFeatureRenderer$Submit	M	<init>	(Lnet/minecraft/client/renderer/rendertype/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lnet/minecraft/client/model/Model;Ljava/lang/Object;IIILnet/minecraft/client/renderer/texture/UvMapping;Lcom/mojang/blaze3d/vertex/PoseStack$Pose;)V
 net/minecraft/client/renderer/feature/ItemFeatureRenderer$Submit	M	<init>	(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lnet/minecraft/world/item/ItemDisplayContext;III[ILjava/util/List;Lnet/minecraft/client/renderer/item/ItemStackRenderState$FoilType;)V
 net/minecraft/client/renderer/feature/MovingBlockFeatureRenderer$Submit	M	<init>	(Lorg/joml/Matrix4fc;Lnet/minecraft/client/renderer/block/MovingBlockRenderState;IZ)V
 # Ray-traced first-person viewmodel: the before-hand seam rebuilds renderItemInHand's pose from these
 # members and cancels FirstPersonHandsAndItemsRenderer.submitHandsWithItems, so they are now hard
-# dependencies of the client render path (row 144 already pins the submission itself).
+# dependencies of the client render path (the submitHandsWithItems row already pins the submission itself).
 net/minecraft/client/renderer/GameRenderer	M	bobHurt	(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V
 net/minecraft/client/renderer/GameRenderer	M	bobView	(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V
 net/minecraft/client/renderer/GameRenderer	F	firstPersonHandsAndItemsRenderer	Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;
