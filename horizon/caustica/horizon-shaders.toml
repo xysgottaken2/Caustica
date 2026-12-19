@@ -102,14 +102,14 @@ output = "lum_raw"
 file = "post/adapt.wgsl"
 name = "Exposure adapt"
 output = "lum_state"
-reads = ["lum_raw", "lum_state"]
+reads = ["lum_raw", "lum_state_previous"]
 
 # 4. Temporal accumulation into the kept history (side target).
 [[post]]
 file = "post/accumulate.wgsl"
 name = "Temporal accumulate"
 output = "hist"
-reads = ["hist"]
+reads = ["hist_previous"]
 option = "denoiser"
 
 # 5. SVGF-style a-trous denoise from the history (writes the chain).
