@@ -156,6 +156,29 @@ jobs:
           vulkan-query-version: ${{ env.VULKAN_SDK_VERSION }}
           vulkan-components: Vulkan-Headers, Vulkan-Loader
           vulkan-use-cache: true
+      # Diagnose the composite step above as annotations (logs of composite actions
+      # are not reachable through the Checks API): name every tool the setup needs.
+      - name: Annotate Vulkan setup toolchain state
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "::error::vulkan-setup failed; toolchain probe follows"
+            for t in unzip jq curl wget cmake ninja sha256sum openssl tar git vswhere; do
+              if command -v "$t" >/dev/null 2>&1; then
+                echo "::error::tool $t: $(command -v "$t")"
+              else
+                echo "::error::tool $t: MISSING"
+              fi
+            done
+            echo "::error::runner image: ${ImageOS:-?} ${ImageVersion:-?}"
+            ls "/c/Program Files/Microsoft Visual Studio/2022" 2>/dev/null | while IFS= read -r d; do
+              echo "::error::VS2022: $d"
+            done
+            ls "$USERPROFILE/.cache" 2>/dev/null | head -5 | while IFS= read -r d; do
+              echo "::error::home-cache: $d"
+            done
+          } || true
       - name: Configure NGX shim
         shell: pwsh
         env:
@@ -466,18 +489,22 @@ jobs:
             --rev 66f5deab32b84b2d44b2164f75a8c65af8f591c1 horizon-shader-api
       - name: horizon-shader check (caustica pack)
         run: |
+          set +e
           set -o pipefail
           horizon-shader check horizon/caustica 2>&1 | tee check.log
           st=$?
+          set -e
           if [ "$st" -ne 0 ]; then
             while IFS= read -r line; do echo "::error::$line"; done < check.log
             exit "$st"
           fi
       - name: horizon-shader pack (caustica)
         run: |
+          set +e
           set -o pipefail
           horizon-shader pack horizon/caustica 2>&1 | tee pack.log
           st=$?
+          set -e
           if [ "$st" -ne 0 ]; then
             while IFS= read -r line; do echo "::error::$line"; done < pack.log
             exit "$st"
@@ -489,9 +516,11 @@ jobs:
       - name: cargo horizon-mod check (caustica-hmod)
         working-directory: horizon/caustica-hmod
         run: |
+          set +e
           set -o pipefail
           cargo horizon-mod check 2>&1 | tee /tmp/modcheck.log
           st=$?
+          set -e
           if [ "$st" -ne 0 ]; then
             while IFS= read -r line; do echo "::error::$line"; done < /tmp/modcheck.log
             exit "$st"
@@ -499,9 +528,11 @@ jobs:
       - name: cargo horizon-mod build --wasm (caustica.hmod)
         working-directory: horizon/caustica-hmod
         run: |
+          set +e
           set -o pipefail
           cargo horizon-mod build --wasm 2>&1 | tee /tmp/modbuild.log
           st=$?
+          set -e
           if [ "$st" -ne 0 ]; then
             while IFS= read -r line; do echo "::error::$line"; done < /tmp/modbuild.log
             exit "$st"
