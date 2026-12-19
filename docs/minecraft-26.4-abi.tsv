@@ -150,7 +150,7 @@ net/minecraft/client/renderer/StagedVertexBuffer	M	getVertexBuilder	(Lnet/minecr
 net/minecraft/client/renderer/StagedVertexBuffer	M	uploadDrawsToBuffers	(Lcom/mojang/renderpearl/api/device/GpuDevice;Ljava/util/List;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;II)V
 net/minecraft/client/renderer/StagedVertexBuffer$Draw	F	vertexOffset	I
 net/minecraft/client/renderer/StagedVertexBuffer$Draw	F	vertexCount	I
-net/minecraft/client/renderer/StagedVertexBuffer$Draw	F	format	Lcom/mojang/renderpearl/api/vertex/VertexFormat;
+net/minecraft/client/renderer/StagedVertexBuffer$Draw	F	format	Lcom/mojang/blaze3d/vertex/VertexFormat;
 net/minecraft/client/renderer/StagedVertexBuffer$Draw	F	primitiveTopology	Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;
 com/mojang/blaze3d/vertex/BufferBuilder	F	vertices	I
 com/mojang/blaze3d/vertex/VertexConsumer	M	putBakedQuad	(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lnet/minecraft/client/resources/model/geometry/BakedQuad;Lcom/mojang/blaze3d/vertex/QuadInstance;)V
