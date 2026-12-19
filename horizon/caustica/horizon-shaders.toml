@@ -24,14 +24,11 @@ name = "Water waves"
 [material]
 file = "material.wgsl"
 name = "Caustica terrain"
-surface_material = true
-surface_albedo = true
 
 [entity]
 file = "entity.wgsl"
 name = "Caustica entities"
 surface = true
-entity_maps = true
 
 [weather]
 file = "weather.wgsl"
@@ -50,7 +47,6 @@ jitter = true
 [shadow]
 resolution = 2048
 distance = 128.0
-entities_option = "entities"
 
 [displacement]
 distance = 32.0
@@ -82,7 +78,6 @@ name = "hist"
 format = "rgba16float"
 scale = 1.0
 keep = "view"
-option = "denoiser"
 
 # ------------------------------------------------------------------ post chain
 
@@ -110,20 +105,17 @@ file = "post/accumulate.wgsl"
 name = "Temporal accumulate"
 output = "hist"
 reads = ["hist_previous"]
-option = "denoiser"
 
 # 5. SVGF-style a-trous denoise from the history (writes the chain).
 [[post]]
 file = "post/denoise.wgsl"
 name = "Denoise"
 reads = ["hist"]
-option = "denoiser"
 
 # 6. Volumetric fog and god rays.
 [[post]]
 file = "post/fog.wgsl"
 name = "Fog"
-option = "fog"
 
 # 7-9. Bloom pyramid (side targets, zeroed while the bloom option is off).
 [[post]]
@@ -131,33 +123,28 @@ file = "post/bloom_prefilter.wgsl"
 name = "Bloom prefilter"
 output = "bloom_a"
 scale = 0.5
-option = "bloom"
 
 [[post]]
 file = "post/bloom_downsample.wgsl"
 name = "Bloom downsample"
 output = "bloom_b"
 scale = 0.25
-option = "bloom"
 
 [[post]]
 file = "post/bloom_upsample.wgsl"
 name = "Bloom upsample"
 output = "bloom_c"
 scale = 0.5
-option = "bloom"
 
 # 10. Depth of field (writes the chain).
 [[post]]
 file = "post/dof.wgsl"
 name = "Depth of field"
-option = "dof"
 
 # 11. Debug views (writes the chain while debug_view != 0).
 [[post]]
 file = "post/debug.wgsl"
 name = "Debug view"
-option = "debug_view"
 
 # 12. Final grade: exposure, bloom, lightning flash (last pass; no option).
 [[post]]

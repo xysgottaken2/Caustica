@@ -20,7 +20,8 @@ The full port of **Caustica** — a hardware-ray-traced renderer mod for Minecra
    * `caustica-1.0.0.hshader` (the pack),
    * `caustica.hmod` (the client mod).
 2. Shader pack → your Horizon `shaderpacks/` directory, then pick **Caustica** in
-   Options → Shader Packs.
+   Options → Shader Packs. The pack targets the current player build, Nightly
+   2026-12-13 · `7ec3f5b` (and runs on newer Nightlies).
 3. Mod → your Horizon `horizon-mods/` directory and enable it
    (`mod.caustica:true` in `horizon-mods.txt`), or drop the `.hmod` on the Mods page.
 
@@ -32,13 +33,13 @@ the mod without the pack only schedules strikes (nothing renders them).
 ```sh
 # The pack (any OS; Rust stable):
 cargo install --locked --git https://github.com/horizon-rust/horizon \
-  --rev 66f5deab32b84b2d44b2164f75a8c65af8f591c1 horizon-shader-api
+  --rev 7ec3f5b46c2cd06bff377e8080bffef3e7edff19 horizon-shader-api
 horizon-shader check horizon/caustica     # manifest, WGSL, options, budgets
 horizon-shader pack horizon/caustica      # → caustica-1.0.0.hshader
 
 # The mod (wasm flavor — the flavor CI can build; SDK fetched by the tool):
 cargo install --locked --git https://github.com/horizon-rust/horizon \
-  --rev 66f5deab32b84b2d44b2164f75a8c65af8f591c1 cargo-horizon-mod
+  --rev 7ec3f5b46c2cd06bff377e8080bffef3e7edff19 cargo-horizon-mod
 cd horizon/caustica-hmod
 cargo horizon-mod check                   # cargo check host+wasm32 + package rules
 cargo horizon-mod build --wasm            # → target/horizon-mod/caustica.hmod

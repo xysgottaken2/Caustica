@@ -6,7 +6,9 @@ Minecraft 26.3 rewritten in Rust with its own mod system: shader packs (`.hshade
 `horizon-shaders.toml` + WGSL) and mods (`.hmod`, a zip with `horizon-mod.toml` — note: **`.hmod`**,
 not `.hsmod`).
 
-This port maps every Caustica feature onto Horizon's extension points. Status values:
+This port maps every Caustica feature onto Horizon's extension points. It targets the current
+player build, **Nightly 2026-12-13 · `7ec3f5b`** (CI checks against that revision): API added
+after it is cut, and the affected rows say so. Status values:
 
 * **done** — works as in the original, validated (structure, defaults, or parity with reference).
 * **coded** — implemented in this port and validated by `horizon-shader check` /
@@ -22,7 +24,7 @@ This port maps every Caustica feature onto Horizon's extension points. Status va
 | RT path tracer (path tracing core, `spp`, `max_bounces`) | Pack post pass `post/trace.wgsl`: camera-ray primary trace + `max_bounces` GI with cosine bounces, blue-noise jitter, temporal accumulation | coded |
 | Direct sun light + shadows | Sun shadow rays (`trace_any`) + `[shadow]` map in material/entity stages; cloud shadows from the pack's deck | coded |
 | Block light NEE (`lights.*`, ReSTIR/RIS internals) | `ray_lights_near`/`ray_light` NEE in `post/trace.wgsl` (falloff²×facing, stop-short of source blocks — the `traced_lights` reference pattern). The ReSTIR/RIS estimator tuning (`restir-*`, `ris-candidates`, `light-min-fill-ratio`) has no Horizon counterpart: NEE over the light list replaces it | approximated |
-| Held/dropped item lights (`lights.held-item-light`, `dynamic-intensity`) | `frame.dynamic_lights` + `held_item_light` option (material, entity, trace) | coded |
+| Held/dropped item lights (`lights.held-item-light`, `dynamic-intensity`) | `held_item_light` option wired through `dynamic_light_at` (material, entity, trace), but `frame.dynamic_lights` postdates the target Nightly → the helper returns 0 | approximated (cut at `7ec3f5b`) |
 | Dynamic intensity / block intensity scalars | Folded into the tracer's NEE gain; no separate options (internal constants) | approximated |
 | Weather lighting (`composite.weather-lighting`) | `weather_lighting` option: dims sun/ambient/sky/streaks by `frame.rain`+`frame.thunder` (`common.wgsl`) | coded |
 | Subsurface scattering (`composite.subsurface-scattering`) | `sss` option: HG forward-scatter on foliage `[[tags]]` in material + tracer | coded |
@@ -34,7 +36,7 @@ This port maps every Caustica feature onto Horizon's extension points. Status va
 | Underwater haze / blue tint / sky | `underwater_haze(_strength)`, `underwater_blue_tint`, `underwater_sky(_distance)` in `post/fog.wgsl` + water absorption in material/tracer | coded |
 | Parallax occlusion mapping | `[displacement]` (relief as geometry ≤ 32 blocks) + material-stage height march: `parallax*` options (Horizon caps displacement at 32 blocks vs Caustica's 16–256 range; the march runs to `parallax_distance`) | coded |
 | Wetness (drying/gloss state) | `frame.wetness` (engine-smoothed) + `wetness*` options: gloss, darkening, transition distance | coded |
-| LabPBR materials, metallic-shininess, torch emission JSONs | `block_normal_map`/`block_specular_map`, `set_surface*`; `metallic_shininess` option; emission from LabPBR alpha + block `emission` (the three torch material JSONs map onto vanilla's own light levels — see below) | coded |
+| LabPBR materials, metallic-shininess, torch emission JSONs | `block_normal_map`/`block_specular_map`, plain `set_surface`; `metallic_shininess` option; emission from LabPBR alpha + block `emission` (the three torch material JSONs map onto vanilla's own light levels — see below). The packed `set_surface_material`/`set_surface_albedo` writes and the post albedo target postdate the target Nightly → cut | coded (packed surface cut at `7ec3f5b`) |
 | Entities ray-traced (BVH), entity glow, block outline, name tags | `[entity]` stage (`entities` option gates `RAY_ENTITY` in the mask; `entities_glow` maps full-bright emissive layers). Block outline re-rendering and name-tag HDR redraw are Horizon-owned draws the pack cannot intercept → outline stays Horizon's (`overlay.block-outline` has no pack hook) | approximated / blocked (outline, name tags) |
 | First-person hand traced (`hand.*`) | `[entity]` kind 3 lit with the traced lighting when `hand_traced` on; hand geometry stays outside the ray scene (Horizon draws it after the post chain — no hook to move it) | approximated |
 | Fog + god rays (`composite.fog*`) | `post/fog.wgsl`: HG-scattered march with sun-visibility steps, height falloff, vanilla fog tint: `fog*` options | coded |
@@ -45,9 +47,9 @@ This port maps every Caustica feature onto Horizon's extension points. Status va
 | Bloom (quality tiers, threshold/soft-knee/radius/…) | 3-pass pyramid (`bloom_prefilter/downsample/upsample`): `bloom*` options incl. `bloom_quality` tiers | coded |
 | Depth of field (`dof.*`) | `post/dof.wgsl`: thin-lens CoC + disc blur: `dof*` options incl. `focus_mode` auto/manual | coded |
 | SHaRC radiance cache (`sharc.*`) | Tracer-side approximation: after `sharc_start_bounce` the tail reads a cell-quantized ambient cache (`sharc*` options all wired). True SHaRC (3-D voxel cache) needs persistent 3-D storage Horizon's kept resources don't provide; `sharc.cache-entries` and the `sharc.debug` console log have no pack-side form | approximated |
-| Denoisers: DLSS RR / NRD / SVGF (`denoise.*`, `nrd.*`, `svgf_*`) | Own temporal denoiser: `accumulate.wgsl` (reprojection with jitter + depth rejection) + `denoise.wgsl` (a-trous): `denoiser` option. DLSS RR and NRD are vendor SDKs — not portable | approximated (SVGF-like) / blocked (DLSS RR, NRD) |
+| Denoisers: DLSS RR / NRD / SVGF (`denoise.*`, `nrd.*`, `svgf_*`) | Own temporal denoiser: `accumulate.wgsl` (reprojection with jitter + depth rejection) + `denoise.wgsl` (a-trous): `denoiser` option. The a-trous albedo guide needs the post albedo target (newer Nightly) → normal/depth/luminance weights only. DLSS RR and NRD are vendor SDKs — not portable | approximated (SVGF-like) / blocked (DLSS RR, NRD) |
 | Upscalers: DLSS/FSR/XeSS, frame generation, Reflex, OMM | **Blocked**: proprietary SDK integrations and engine internals (occlusion culling, presentation, low-latency) have no Horizon hooks. Horizon's own upscaler runs only when the pack has no post chain of its own | blocked |
-| Debug views 0–13 (normals, albedo, depth, roughness, motion, specular, emission, SVGF stats, SHaRC) | `post/debug.wgsl`, `debug_view` option — same numbering; SVGF statistics views show the pack's own guides (approximate), view 13 paints the pack's cache cells | coded / approximated (10–12) |
+| Debug views 0–13 (normals, albedo, depth, roughness, motion, specular, emission, SVGF stats, SHaRC) | `post/debug.wgsl`, `debug_view` option — same numbering; SVGF statistics views show the pack's own guides (approximate), view 13 paints the pack's cache cells; views 2/6/8/9 need the packed surface/albedo targets (newer Nightly) and read black at `7ec3f5b` | coded / approximated (10–12, black 2/6/8/9) |
 | Settings UI (RtVideoOptions + 22 sub-screens) | Pack `[[pages]]` — one page per original sub-screen group (main, lighting, sky, water, materials, fog, exposure, tonemap, bloom, dof, sharc, debug), all 91 ported options | done |
 | `config/caustica.toml` precedence (`-D` > toml > default) | Pack options persist through Horizon's shader-pack settings; the mod's lightning settings are constants today (config-file hook exists: `register_configs`) | done (pack) / approximated (mod settings) |
 | Material JSONs: torches (`emission 3.0`) | Vanilla light levels + LabPBR specular alpha already carry emissive texels; no `[[materials]]` override needed (torch ids reserved via `[[tags]]` for foliage only) | approximated |

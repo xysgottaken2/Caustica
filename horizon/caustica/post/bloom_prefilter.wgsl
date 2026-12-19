@@ -2,6 +2,9 @@
 // knee, written at half resolution (the bloom_a target).
 
 fn post(input: PostInput) -> vec4<f32> {
+    if !bloom {
+        return vec4<f32>(0.0);
+    }
     // Karis-style partial average over four taps to tame fireflies.
     var c0 = textureSample(previous, linear_sampler, input.uv + vec2<f32>(0.5, 0.5) / frame.resolution).rgb;
     var c1 = textureSample(previous, linear_sampler, input.uv + vec2<f32>(-0.5, 0.5) / frame.resolution).rgb;

@@ -2,6 +2,9 @@
 // bloom_b (quarter res), quality-gated tap pattern.
 
 fn post(input: PostInput) -> vec4<f32> {
+    if !bloom {
+        return vec4<f32>(0.0);
+    }
     let texel = 1.0 / frame.resolution * 2.0; // bloom_a is half resolution
     var sum = vec3<f32>(0.0);
     var wsum = 0.0;

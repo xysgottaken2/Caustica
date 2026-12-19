@@ -210,9 +210,9 @@ fn material(input: MaterialInput) -> Surface {
 
     // ---- surface for the post chain ----
     let smooth_out = clamp(smoothness + wet * 0.4 * wetness_gloss, 0.0, 1.0);
+    // Plain set_surface only: the packed surface/albedo targets (set_surface_material,
+    // set_surface_albedo) arrived after this pack's target Nightly (2026-12-13 · 7ec3f5b).
     set_surface(nrm, smooth_out, wet);
-    set_surface_material(clamp(reflectance, 0.0, 1.0), porosity, clamp(max(tex_emission, input.emission), 0.0, 1.0), input.material);
-    set_surface_albedo(albedo.rgb, input.light, input.ao);
 
     var alpha = 1.0;
     if input.translucent {
@@ -303,8 +303,6 @@ fn caustica_water(input: MaterialInput, tinted: vec4<f32>, nrm_in: vec3<f32>) ->
     color = mix(color, seen, clamp(1.0 - fresnel * 0.6, 0.0, 1.0));
 
     set_surface(n, 0.92, frame.in_water);
-    set_surface_material(0.03, 0.0, 0.0, input.material);
-    set_surface_albedo(tinted.rgb, input.light, input.ao);
 
     var alpha = clamp(tinted.a + water_opacity, 0.0, 1.0);
     // Deep water with full absorption reads opaque.

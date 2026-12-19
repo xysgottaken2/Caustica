@@ -2,6 +2,9 @@
 // (half res), the radius scaled by Caustica's bloom-radius option.
 
 fn post(input: PostInput) -> vec4<f32> {
+    if !bloom {
+        return vec4<f32>(0.0);
+    }
     let texel = 1.0 / frame.resolution * 2.0;
     let r = (0.4 + 1.6 * bloom_radius) * texel;
     var sum = vec3<f32>(0.0);

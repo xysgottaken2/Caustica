@@ -2,6 +2,9 @@
 // or screen-centre autofocus), then a disc blur capped by dof-max-blur.
 
 fn post(input: PostInput) -> vec4<f32> {
+    if !dof {
+        return input.color;
+    }
     let scene = input.color;
     let depth = input.depth;
 

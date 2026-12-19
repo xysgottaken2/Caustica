@@ -260,25 +260,11 @@ fn ambient_sky() -> vec3<f32> {
     return c;
 }
 
-// Block-light helpers shared by every stage. frame.dynamic_lights names the
-// held/dropped light-giving items; the pack scales them by held_item_light.
+// Block-light helper shared by every stage. frame.dynamic_lights (the held/dropped
+// light-giving items) arrived after this pack's target Nightly (2026-12-13 · 7ec3f5b),
+// so held/dropped item lights contribute nothing until the pack targets a newer build.
 fn dynamic_light_at(pos: vec3<f32>) -> f32 {
-    if !held_item_light {
-        return 0.0;
-    }
-    var sum = 0.0;
-    let count = frame.dynamic_light_count;
-    for (var i = 0u; i < count; i = i + 1u) {
-        let l = frame.dynamic_lights[i];
-        if l.w <= 0.0 {
-            continue;
-        }
-        let d = length(l.xyz - pos);
-        if d < l.w {
-            sum = sum + (1.0 - d / max(0.001, l.w)) * (l.w / 15.0);
-        }
-    }
-    return min(sum, 1.5);
+    return 0.0;
 }
 
 // ------------------------------------------------------------- water waves

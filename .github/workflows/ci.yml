@@ -491,7 +491,7 @@ jobs:
       - name: Install horizon-shader (pinned Horizon revision)
         run: |
           cargo install --locked --git https://github.com/horizon-rust/horizon \
-            --rev 66f5deab32b84b2d44b2164f75a8c65af8f591c1 horizon-shader-api
+            --rev 7ec3f5b46c2cd06bff377e8080bffef3e7edff19 horizon-shader-api
       - name: horizon-shader check (caustica pack)
         run: |
           set +e
@@ -517,7 +517,7 @@ jobs:
       - name: Install cargo-horizon-mod (pinned Horizon revision)
         run: |
           cargo install --locked --git https://github.com/horizon-rust/horizon \
-            --rev 66f5deab32b84b2d44b2164f75a8c65af8f591c1 cargo-horizon-mod
+            --rev 7ec3f5b46c2cd06bff377e8080bffef3e7edff19 cargo-horizon-mod
       - name: cargo horizon-mod build --wasm (caustica.hmod)
         working-directory: horizon/caustica-hmod
         run: |

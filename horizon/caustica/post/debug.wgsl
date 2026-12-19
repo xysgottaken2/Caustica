@@ -1,7 +1,8 @@
 // Debug views, numbering the same buffers Caustica's Debug View option shows:
 // 1 normals, 2 albedo, 3 depth, 4 roughness, 5 motion, 6 specular albedo,
 // 7 specular motion, 8 emission mask, 9 emission source, 10-12 denoiser
-// statistics, 13 the SHaRC cache. The pass only runs while debug_view != 0.
+// statistics, 13 the SHaRC cache. The pass only runs while debug_view != 0;
+// views 2, 6, 8 and 9 need the packed surface/albedo targets of a newer Nightly.
 
 fn post(input: PostInput) -> vec4<f32> {
     let view = debug_view;
@@ -10,7 +11,6 @@ fn post(input: PostInput) -> vec4<f32> {
     }
     let texel = vec2<i32>(input.pixel);
     let surf = surface_at(texel);
-    let alb = albedo_at(texel);
     let depth = input.depth;
 
     var dbg = input.color.rgb;
@@ -18,8 +18,8 @@ fn post(input: PostInput) -> vec4<f32> {
         case 1: { // normals
             dbg = select(vec3<f32>(0.5), surf.normal * 0.5 + 0.5, surf.present);
         }
-        case 2: { // albedo
-            dbg = select(vec3<f32>(0.0), alb.albedo, alb.present);
+        case 2: { // albedo (the albedo target needs a newer Nightly)
+            dbg = vec3<f32>(0.0);
         }
         case 3: { // depth
             dbg = vec3<f32>(depth);
@@ -42,8 +42,8 @@ fn post(input: PostInput) -> vec4<f32> {
             }
             dbg = vec3<f32>(clamp(vec2<f32>(0.5) + delta * 20.0, vec2<f32>(0.0), vec2<f32>(1.0)), 0.5);
         }
-        case 6: { // specular albedo (the reflectance the surface carries)
-            dbg = select(vec3<f32>(0.0), vec3<f32>(surf.reflectance), surf.present);
+        case 6: { // specular albedo (packed reflectance needs a newer Nightly)
+            dbg = vec3<f32>(0.0);
         }
         case 7: { // specular motion: motion of the specular guide (same vector)
             dbg = vec3<f32>(clamp(0.5 + 0.0, 0.0, 1.0), 0.5, 0.5);
@@ -61,12 +61,11 @@ fn post(input: PostInput) -> vec4<f32> {
                 1.0,
             );
         }
-        case 8: { // emission mask (where the surface gives light off)
-            let e = surf.emission;
-            dbg = vec3<f32>(e, e * 0.4, 0.0);
+        case 8: { // emission mask (packed emission needs a newer Nightly)
+            dbg = vec3<f32>(0.0);
         }
-        case 9: { // emission source (block light level at the pixel)
-            dbg = vec3<f32>(alb.light.x, alb.light.x * 0.7, alb.light.x * 0.2);
+        case 9: { // emission source (the light buffer needs a newer Nightly)
+            dbg = vec3<f32>(0.0);
         }
         case 10: { // denoiser guide: local luminance of the traced picture
             var acc = 0.0;

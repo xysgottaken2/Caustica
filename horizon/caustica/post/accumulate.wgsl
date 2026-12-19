@@ -6,6 +6,9 @@
 // (frame.view_epoch changes clear the resource to zeros).
 
 fn post(input: PostInput) -> vec4<f32> {
+    if !denoiser {
+        return vec4<f32>(0.0);
+    }
     let texel = vec2<i32>(input.pixel);
     let current = input.color.rgb;
     let depth = input.depth;
