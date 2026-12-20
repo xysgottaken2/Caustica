@@ -1,0 +1,1229 @@
+schema = 1
+id = "caustica"
+name = "Caustica"
+version = "1.0.0"
+api = "0.2"
+description = "Horizon port of Caustica: path-traced global illumination over Minecraft's lighting, with weather-aware skies, water, wetness, volumetric fog, bloom, depth of field and HDR tone mapping. The renderer mod's settings live here."
+authors = ["comfyfluffy", "Caustica contributors"]
+license = "LGPL-3.0-or-later"
+shared = ["common.wgsl"]
+post_opaque = true
+
+[sky]
+file = "sky.wgsl"
+name = "Caustica sky"
+clouds = false
+sun = false
+moon = false
+stars = false
+
+[material]
+file = "material.wgsl"
+name = "Caustica terrain"
+
+[entity]
+file = "entity.wgsl"
+name = "Caustica entities"
+surface = true
+
+[weather]
+file = "weather.wgsl"
+name = "Caustica weather"
+
+[tonemap]
+file = "tonemap.wgsl"
+name = "Caustica tone map"
+
+[frame]
+blend = "linear"
+primaries = "bt709"
+fog = "engine"
+jitter = true
+
+[shadow]
+resolution = 2048
+distance = 128.0
+
+[ray_tracing]
+lights = true
+
+[budget]
+gpu_ms = 12.0
+
+# ------------------------------------------------------------------ resources
+
+[[resource]]
+name = "lum_raw"
+format = "rgba16float"
+size = [16, 1]
+keep = "view"
+
+[[resource]]
+name = "lum_state"
+format = "rgba16float"
+size = [1, 1]
+keep = "view"
+
+[[resource]]
+name = "hist"
+format = "rgba16float"
+scale = 1.0
+keep = "view"
+
+# ------------------------------------------------------------------ post chain
+
+# 1. Path-traced primary relight: writes the chain (HDR, linear light).
+[[post]]
+file = "post/trace.wgsl"
+name = "Path trace"
+
+# 2. Auto-exposure metering: 16 screen stripes into a kept texture (side target; the chain stands).
+[[post]]
+file = "post/meter.wgsl"
+name = "Exposure meter"
+output = "lum_raw"
+
+# 3. Exposure adaptation (side target).
+[[post]]
+file = "post/adapt.wgsl"
+name = "Exposure adapt"
+output = "lum_state"
+reads = ["lum_raw", "lum_state_previous"]
+
+# 4. Temporal accumulation into the kept history (side target).
+[[post]]
+file = "post/accumulate.wgsl"
+name = "Temporal accumulate"
+output = "hist"
+reads = ["hist_previous"]
+
+# 5. SVGF-style a-trous denoise from the history (writes the chain).
+[[post]]
+file = "post/denoise.wgsl"
+name = "Denoise"
+reads = ["hist"]
+
+# 6. Volumetric fog and god rays.
+[[post]]
+file = "post/fog.wgsl"
+name = "Fog"
+
+# 7-9. Bloom pyramid (side targets, zeroed while the bloom option is off).
+[[post]]
+file = "post/bloom_prefilter.wgsl"
+name = "Bloom prefilter"
+output = "bloom_a"
+scale = 0.5
+
+[[post]]
+file = "post/bloom_downsample.wgsl"
+name = "Bloom downsample"
+output = "bloom_b"
+scale = 0.25
+
+[[post]]
+file = "post/bloom_upsample.wgsl"
+name = "Bloom upsample"
+output = "bloom_c"
+scale = 0.5
+
+# 10. Depth of field (writes the chain).
+[[post]]
+file = "post/dof.wgsl"
+name = "Depth of field"
+
+# 11. Debug views (writes the chain while debug_view != 0).
+[[post]]
+file = "post/debug.wgsl"
+name = "Debug view"
+
+# 12. Final grade: exposure, bloom, lightning flash (last pass; no option).
+[[post]]
+file = "post/grade.wgsl"
+name = "Caustica grade"
+reads = ["lum_state"]
+
+# ------------------------------------------------------------------- textures
+
+[[textures]]
+id = "noise"
+file = "noise.png"
+filter = "linear"
+wrap = "repeat"
+
+# ----------------------------------------------------------------------- tags
+
+[[tags]]
+id = "foliage"
+sprites = [
+  "block/*_leaves",
+  "block/*_leaf",
+  "block/vine*",
+  "block/grass",
+  "block/tall_grass*",
+  "block/fern*",
+  "block/lily_pad",
+  "block/cave_vine*",
+]
+
+# ---------------------------------------------------------------------- pages
+
+[[pages]]
+id = "main"
+name = "Caustica"
+columns = 1
+items = [
+  "spp",
+  "max_bounces",
+  "denoiser",
+  "",
+  "page:lighting",
+  "page:sky",
+  "page:water",
+  "page:materials",
+  "page:fog",
+  "page:exposure",
+  "page:tonemap",
+  "page:bloom",
+  "page:dof",
+  "page:sharc",
+  "page:debug",
+]
+
+[[pages]]
+id = "lighting"
+name = "Lighting"
+description = "Ray-traced lighting, entities and material response."
+columns = 2
+items = [
+  "weather_lighting",
+  "sss",
+  "held_item_light",
+  "metallic_shininess",
+  "entities",
+  "entities_glow",
+  "hand_traced",
+  "",
+]
+
+[[pages]]
+id = "sky"
+name = "Sky and clouds"
+description = "Caustica's weather-aware sky: cloud deck, rain clouds, sun and moon discs."
+columns = 2
+items = [
+  "clouds",
+  "cloud_style",
+  "cloud_height",
+  "cloud_coverage",
+  "cloud_thickness",
+  "cloud_opacity",
+  "cloud_shadow_strength",
+  "rain_cloud_response",
+  "rain_cloud_density",
+  "sun_radius",
+  "moon_radius",
+  "sun_noon_tilt",
+  "",
+]
+
+[[pages]]
+id = "water"
+name = "Water and rain"
+description = "Waves, ripples, refraction and the underwater look."
+columns = 2
+items = [
+  "water_waves",
+  "water_wave_strength",
+  "water_wave_speed",
+  "water_wave_detail",
+  "water_opacity",
+  "water_rain_ripples",
+  "water_ripple_scale",
+  "water_ripple_strength",
+  "ground_rain_ripples",
+  "ground_ripple_strength",
+  "rain_refraction",
+  "rain_refraction_strength",
+  "underwater_haze",
+  "underwater_haze_strength",
+  "underwater_blue_tint",
+  "underwater_sky",
+  "underwater_sky_distance",
+  "",
+]
+
+[[pages]]
+id = "materials"
+name = "Materials"
+description = "Parallax occlusion mapping and wetness."
+columns = 2
+items = [
+  "parallax",
+  "parallax_strength",
+  "parallax_smoothing",
+  "parallax_distance",
+  "parallax_quality",
+  "wetness",
+  "wetness_wet_seconds",
+  "wetness_dry_seconds",
+  "wetness_gloss",
+  "wetness_transition_distance",
+  "",
+]
+
+[[pages]]
+id = "fog"
+name = "Fog"
+description = "Caustica's optional volumetric fog and god rays."
+columns = 2
+items = [
+  "fog",
+  "fog_density",
+  "fog_distance",
+  "fog_anisotropy",
+  "fog_height_falloff",
+  "fog_biome_tint",
+  "",
+]
+
+[[pages]]
+id = "exposure"
+name = "Exposure"
+description = "Auto or manual exposure, the key value and adaptation rates."
+columns = 2
+items = [
+  "exposure_mode",
+  "manual_ev",
+  "exposure_key",
+  "min_ev",
+  "max_ev",
+  "adapt_up",
+  "adapt_down",
+  "exposure_bias",
+  "",
+]
+
+[[pages]]
+id = "tonemap"
+name = "Tone map"
+description = "The operator curve and the final look."
+columns = 2
+items = [
+  "tonemap_operator",
+  "gamma",
+  "saturation",
+  "contrast",
+  "",
+]
+
+[[pages]]
+id = "bloom"
+name = "Bloom"
+description = "Multi-scale HDR bloom."
+columns = 2
+items = [
+  "bloom",
+  "bloom_quality",
+  "bloom_intensity",
+  "bloom_threshold",
+  "bloom_soft_knee",
+  "bloom_radius",
+  "bloom_color_influence",
+  "",
+]
+
+[[pages]]
+id = "dof"
+name = "Depth of field"
+description = "A camera lens in front of the ray-traced image."
+columns = 2
+items = [
+  "dof",
+  "dof_focus_mode",
+  "dof_focal_distance",
+  "dof_aperture",
+  "dof_focal_length",
+  "dof_max_blur",
+  "",
+]
+
+[[pages]]
+id = "sharc"
+name = "SHaRC"
+description = "Experimental world-space radiance cache (Caustica's SHaRC path, approximated)."
+columns = 2
+items = [
+  "sharc",
+  "sharc_cell_size",
+  "sharc_update_coverage",
+  "sharc_temporal_blend",
+  "sharc_start_bounce",
+  "sharc_strength",
+  "sharc_max_distance",
+  "sharc_frame_lifetime",
+  "sharc_normal_threshold",
+  "sharc_stable_frames",
+  "",
+]
+
+[[pages]]
+id = "debug"
+name = "Debug"
+description = "Visualize intermediate buffers, as Caustica's Debug View."
+columns = 2
+items = [
+  "debug_view",
+  "",
+]
+
+# -------------------------------------------------------------------- options
+
+# ---- Quality & performance (Caustica: Quality sub-screen)
+
+[[options]]
+id = "spp"
+name = "Samples per pixel"
+description = "Path-tracing samples taken per pixel each frame. Higher is cleaner but more demanding."
+type = "int"
+default = 1
+min = 1
+max = 4
+
+[[options]]
+id = "max_bounces"
+name = "Path bounces"
+description = "Maximum number of secondary path-tracing bounces after the primary hit."
+type = "int"
+default = 2
+min = 1
+max = 8
+
+[[options]]
+id = "denoiser"
+name = "Denoiser"
+description = "Temporal accumulation and an SVGF-style a-trous filter over the traced image."
+type = "bool"
+default = true
+
+[[options]]
+id = "debug_view"
+name = "Debug view"
+description = "Visualize an intermediate buffer: 1-13 buffers, 14 renderer status (red: no ray scene, yellow: no shadow map, green: both)."
+type = "int"
+default = 0
+min = 0
+max = 14
+
+# ---- Lighting
+
+[[options]]
+id = "weather_lighting"
+name = "Weather lighting"
+description = "Dim and grey the light while rain and thunder roll in."
+type = "bool"
+default = true
+
+[[options]]
+id = "sss"
+name = "Subsurface scattering"
+description = "Let light bleed through foliage: leaves, grass and vines scatter the sun."
+type = "bool"
+default = true
+
+[[options]]
+id = "held_item_light"
+name = "Held item light"
+description = "Light-giving items held or dropped light the world around them."
+type = "bool"
+default = true
+
+[[options]]
+id = "metallic_shininess"
+name = "Metallic shininess"
+description = "Extra gloss Caustica adds to metals where the pack has no LabPBR metalness."
+type = "float"
+default = 0.0
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "entities"
+name = "Ray-traced entities"
+description = "Include entities and block entities in the ray-traced scene."
+type = "bool"
+default = true
+
+[[options]]
+id = "entities_glow"
+name = "Entity glow"
+description = "Emissive surfaces on entities shine in the traced image."
+type = "bool"
+default = true
+
+[[options]]
+id = "hand_traced"
+name = "Trace-lit hand"
+description = "Light the first-person hand with the traced lighting instead of vanilla's."
+type = "bool"
+default = false
+
+# ---- Sky and clouds
+
+[[options]]
+id = "clouds"
+name = "Clouds"
+description = "Draw Caustica's own cloud deck instead of vanilla's."
+type = "bool"
+default = true
+
+[[options]]
+id = "cloud_style"
+name = "Cloud style"
+description = "Classic reproduces Minecraft's flat, blocky cloud layer. Volumetric ray-marches the clouds as 3D shapes with depth, self-shadowing and scattering."
+type = "choice"
+values = ["classic", "volumetric"]
+default = "classic"
+
+[[options]]
+id = "cloud_height"
+name = "Cloud height"
+description = "The altitude of the cloud deck, in blocks."
+type = "float"
+default = 320.0
+min = 128.0
+max = 1024.0
+step = 8.0
+
+[[options]]
+id = "cloud_coverage"
+name = "Cloud coverage"
+description = "How much of the sky the clouds cover."
+type = "float"
+default = 0.55
+min = 0.0
+max = 1.0
+step = 0.01
+
+[[options]]
+id = "cloud_thickness"
+name = "Cloud thickness"
+description = "How thick the clouds read, shading their density."
+type = "float"
+default = 0.5
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "cloud_opacity"
+name = "Cloud opacity"
+description = "The alpha of the cloud deck."
+type = "float"
+default = 0.9
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "cloud_shadow_strength"
+name = "Cloud shadow strength"
+description = "How much the clouds dim the sun on the ground."
+type = "float"
+default = 0.75
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "rain_cloud_response"
+name = "Rain cloud response"
+description = "Let storm clouds thicken and darken with the rain."
+type = "bool"
+default = true
+
+[[options]]
+id = "rain_cloud_density"
+name = "Rain cloud density"
+description = "How much thicker rain adds to the clouds."
+type = "float"
+default = 0.5
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "sun_radius"
+name = "Sun size"
+description = "Angular radius of the sun disk, in degrees. Larger disks cast softer penumbrae."
+type = "float"
+default = 0.6
+min = 0.1
+max = 5.0
+step = 0.05
+
+[[options]]
+id = "moon_radius"
+name = "Moon size"
+description = "Angular radius of the moon disk, in degrees."
+type = "float"
+default = 1.5
+min = 0.1
+max = 5.0
+step = 0.05
+
+[[options]]
+id = "sun_noon_tilt"
+name = "Sun noon south tilt"
+description = "How far south of due south the sun swings at noon, in degrees (a Caustica cosmetic tilt of the sun and moon disks)."
+type = "float"
+default = 30.0
+min = -90.0
+max = 90.0
+step = 1.0
+
+# ---- Water and rain
+
+[[options]]
+id = "water_waves"
+name = "Water waves"
+description = "Travelling wave normals on the water surface (the geometry vertex stage was dropped for stability)."
+type = "bool"
+default = true
+
+[[options]]
+id = "water_wave_strength"
+name = "Wave strength"
+description = "How high the water waves rise."
+type = "float"
+default = 1.0
+min = 0.0
+max = 4.0
+step = 0.05
+
+[[options]]
+id = "water_wave_speed"
+name = "Wave speed"
+description = "How fast the water waves travel."
+type = "float"
+default = 1.0
+min = 0.0
+max = 4.0
+step = 0.05
+
+[[options]]
+id = "water_wave_detail"
+name = "Wave detail"
+description = "How many wave octaves the water surface carries."
+type = "int"
+default = 7
+min = 1
+max = 7
+
+[[options]]
+id = "water_opacity"
+name = "Water opacity"
+description = "Extra opacity of deep water, on top of vanilla's absorption."
+type = "float"
+default = 0.0
+min = 0.0
+max = 1.0
+step = 0.02
+
+[[options]]
+id = "water_rain_ripples"
+name = "Water rain ripples"
+description = "Raindrops ring the water surface."
+type = "bool"
+default = true
+
+[[options]]
+id = "water_ripple_scale"
+name = "Water ripple scale"
+description = "How tightly the rain rings pack on water."
+type = "float"
+default = 0.65
+min = 0.25
+max = 2.0
+step = 0.05
+
+[[options]]
+id = "water_ripple_strength"
+name = "Water ripple strength"
+description = "How deep the rain rings cut the water surface."
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.05
+
+[[options]]
+id = "ground_rain_ripples"
+name = "Ground rain ripples"
+description = "Rain rings wet ground as it falls on it."
+type = "bool"
+default = true
+
+[[options]]
+id = "ground_ripple_strength"
+name = "Ground ripple strength"
+description = "How strongly the rain rings disturb wet ground reflections."
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.05
+
+[[options]]
+id = "rain_refraction"
+name = "Rain refraction"
+description = "The raindrop lens effect over the picture."
+type = "bool"
+default = true
+
+[[options]]
+id = "rain_refraction_strength"
+name = "Rain refraction strength"
+description = "How strongly the raindrop lenses bend the picture."
+type = "float"
+default = 2.0
+min = 0.0
+max = 2.0
+step = 0.05
+
+[[options]]
+id = "underwater_haze"
+name = "Underwater haze"
+description = "Volumetric haze while the camera is under water."
+type = "bool"
+default = true
+
+[[options]]
+id = "underwater_haze_strength"
+name = "Underwater haze strength"
+description = "How thick the underwater haze reads."
+type = "float"
+default = 0.1
+min = 0.0
+max = 2.0
+step = 0.05
+
+[[options]]
+id = "underwater_blue_tint"
+name = "Underwater blue tint"
+description = "How blue the water tints what the camera sees through it."
+type = "float"
+default = 0.5
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "underwater_sky"
+name = "Underwater sky"
+description = "Let the sky show through the water surface from below."
+type = "bool"
+default = true
+
+[[options]]
+id = "underwater_sky_distance"
+name = "Underwater sky distance"
+description = "How far underwater the sky still shows through, in blocks."
+type = "float"
+default = 128.0
+min = 8.0
+max = 128.0
+step = 4.0
+
+# ---- Materials (POM + wetness)
+
+[[options]]
+id = "parallax"
+name = "Parallax occlusion mapping"
+description = "Resource pack height maps carve relief into surfaces with a parallax occlusion march. Off by default: the march is heavy on older GPUs (the [displacement] geometry stage was dropped for stability)."
+type = "bool"
+default = false
+
+[[options]]
+id = "parallax_strength"
+name = "Parallax strength"
+description = "How deep the height maps cut."
+type = "float"
+default = 1.0
+min = 0.0
+max = 4.0
+step = 0.05
+
+[[options]]
+id = "parallax_smoothing"
+name = "Parallax smoothing"
+description = "Smooth the height march instead of stepping it."
+type = "bool"
+default = true
+
+[[options]]
+id = "parallax_distance"
+name = "Parallax distance"
+description = "How far from the camera the height march still runs, in blocks."
+type = "float"
+default = 64.0
+min = 16.0
+max = 256.0
+step = 4.0
+
+[[options]]
+id = "parallax_quality"
+name = "Parallax quality"
+description = "Steps per height-map march: more steps, finer relief."
+type = "float"
+default = 1.0
+min = 0.25
+max = 4.0
+step = 0.25
+
+[[options]]
+id = "wetness"
+name = "Wetness"
+description = "Rain glosses the world: wet surfaces get smoother and reflect more."
+type = "bool"
+default = true
+
+[[options]]
+id = "wetness_wet_seconds"
+name = "Wet in"
+description = "Seconds of rain for a surface to darken and gloss over."
+type = "float"
+default = 5.0
+min = 1.0
+max = 30.0
+step = 0.5
+
+[[options]]
+id = "wetness_dry_seconds"
+name = "Dry out"
+description = "Seconds for a wet surface to dry after the rain stops."
+type = "float"
+default = 30.0
+min = 5.0
+max = 120.0
+step = 1.0
+
+[[options]]
+id = "wetness_gloss"
+name = "Wet gloss"
+description = "How glossy wet surfaces become."
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "wetness_transition_distance"
+name = "Wet transition distance"
+description = "How far from the camera the wetness response fades in, in blocks."
+type = "float"
+default = 6.0
+min = 0.0
+max = 12.0
+step = 0.25
+
+# ---- Fog
+
+[[options]]
+id = "fog"
+name = "Volumetric fog"
+description = "Caustica's ray-marched fog with height falloff and Henyey-Greenstein scattering."
+type = "bool"
+default = false
+
+[[options]]
+id = "fog_density"
+name = "Fog density"
+description = "How much the fog scatters light."
+type = "float"
+default = 0.1
+min = 0.0
+max = 1.0
+step = 0.01
+
+[[options]]
+id = "fog_distance"
+name = "Fog distance"
+description = "Distance the god rays and fog reach, in blocks."
+type = "float"
+default = 160.0
+min = 16.0
+max = 1024.0
+step = 8.0
+
+[[options]]
+id = "fog_anisotropy"
+name = "Fog anisotropy"
+description = "How strongly the fog scatters light forward toward the sun."
+type = "float"
+default = 0.55
+min = -0.95
+max = 0.95
+step = 0.05
+
+[[options]]
+id = "fog_height_falloff"
+name = "Fog height falloff"
+description = "How fast the fog thins with altitude, per block."
+type = "float"
+default = 0.0
+min = 0.0
+max = 512.0
+step = 4.0
+
+[[options]]
+id = "fog_biome_tint"
+name = "Fog biome tint"
+description = "How much the fog takes the vanilla fog colour's tint."
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.0
+step = 0.05
+
+# ---- Exposure
+
+[[options]]
+id = "exposure_mode"
+name = "Exposure"
+description = "Auto adapts to scene luminance; Manual uses the exposure value directly."
+type = "choice"
+values = ["auto", "manual"]
+default = "auto"
+
+[[options]]
+id = "manual_ev"
+name = "Exposure EV"
+description = "In Manual, the fixed exposure in stops; in Auto, a bias."
+type = "float"
+default = 0.0
+min = -8.0
+max = 8.0
+step = 0.1
+
+[[options]]
+id = "exposure_key"
+name = "Key value"
+description = "The luminance auto exposure aims for."
+type = "float"
+default = 0.18
+min = 0.02
+max = 1.0
+step = 0.01
+
+[[options]]
+id = "min_ev"
+name = "Min EV"
+description = "The darkest exposure auto mode may pick, in stops."
+type = "float"
+default = -1.5
+min = -8.0
+max = 0.0
+step = 0.1
+
+[[options]]
+id = "max_ev"
+name = "Max EV"
+description = "The brightest exposure auto mode may pick, in stops."
+type = "float"
+default = 4.0
+min = 0.0
+max = 10.0
+step = 0.1
+
+[[options]]
+id = "adapt_up"
+name = "Adapt up"
+description = "How fast auto exposure rises toward a brighter scene."
+type = "float"
+default = 0.12
+min = 0.01
+max = 1.0
+step = 0.01
+
+[[options]]
+id = "adapt_down"
+name = "Adapt down"
+description = "How fast auto exposure falls toward a darker scene."
+type = "float"
+default = 0.35
+min = 0.01
+max = 1.0
+step = 0.01
+
+[[options]]
+id = "exposure_bias"
+name = "Exposure bias"
+description = "Extra exposure applied after the auto or manual image, in EV stops."
+type = "float"
+default = 0.0
+min = -5.0
+max = 5.0
+step = 0.1
+
+# ---- Tone map
+
+[[options]]
+id = "tonemap_operator"
+name = "Operator"
+description = "The tone-mapping curve: AgX, PBR Neutral, ACES, filmic, linear or psychovisual."
+type = "choice"
+values = ["agx", "pbr_neutral", "aces", "filmic", "linear", "psychov"]
+default = "agx"
+
+[[options]]
+id = "gamma"
+name = "Gamma"
+description = "Display gamma applied after the operator."
+type = "float"
+default = 1.0
+min = 0.5
+max = 3.0
+step = 0.05
+
+[[options]]
+id = "saturation"
+name = "Saturation"
+description = "Colour saturation after the operator."
+type = "float"
+default = 1.0
+min = 0.0
+max = 3.0
+step = 0.05
+
+[[options]]
+id = "contrast"
+name = "Contrast"
+description = "Contrast after the operator."
+type = "float"
+default = 1.0
+min = 0.0
+max = 3.0
+step = 0.05
+
+# ---- Bloom
+
+[[options]]
+id = "bloom"
+name = "Bloom"
+description = "Screen-space multi-scale HDR bloom over bright highlights."
+type = "bool"
+default = true
+
+[[options]]
+id = "bloom_quality"
+name = "Bloom quality"
+description = "Low is a fast 5-tap filter; Medium a 13-tap downsample; High adds Karis anti-firefly weighting; Ultra a 13-tap dual-ring upsample."
+type = "choice"
+values = ["low", "medium", "high", "ultra"]
+default = "high"
+
+[[options]]
+id = "bloom_intensity"
+name = "Bloom intensity"
+description = "How much bloom adds back into the picture."
+type = "float"
+default = 0.15
+min = 0.0
+max = 1.0
+step = 0.01
+
+[[options]]
+id = "bloom_threshold"
+name = "Bloom threshold"
+description = "Luminance where highlights start to bloom."
+type = "float"
+default = 1.0
+min = 0.0
+max = 10.0
+step = 0.1
+
+[[options]]
+id = "bloom_soft_knee"
+name = "Bloom soft knee"
+description = "How gradually the threshold engages."
+type = "float"
+default = 0.5
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "bloom_radius"
+name = "Bloom radius"
+description = "How far the glow spreads."
+type = "float"
+default = 0.65
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "bloom_color_influence"
+name = "Bloom colour influence"
+description = "Keep the light's colour in the glow (1) or whiten it (0)."
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.05
+
+# ---- Depth of field
+
+[[options]]
+id = "dof"
+name = "Depth of field"
+description = "Blur away from the focal plane like a real lens."
+type = "bool"
+default = false
+
+[[options]]
+id = "dof_focus_mode"
+name = "Focus mode"
+description = "Manual focuses at the focal distance; auto focuses what is at the screen centre."
+type = "choice"
+values = ["manual", "auto"]
+default = "manual"
+
+[[options]]
+id = "dof_focal_distance"
+name = "Focal distance"
+description = "Distance to the focal plane, in blocks (manual mode)."
+type = "float"
+default = 16.0
+min = 2.0
+max = 512.0
+step = 1.0
+
+[[options]]
+id = "dof_aperture"
+name = "Aperture"
+description = "Lens aperture (f-stop): smaller numbers blur the background more."
+type = "float"
+default = 2.8
+min = 0.5
+max = 32.0
+step = 0.1
+
+[[options]]
+id = "dof_focal_length"
+name = "Focal length"
+description = "Lens focal length in mm: longer lenses blur more."
+type = "float"
+default = 50.0
+min = 12.0
+max = 400.0
+step = 2.0
+
+[[options]]
+id = "dof_max_blur"
+name = "Max blur"
+description = "The blur radius cap, in screen pixels."
+type = "float"
+default = 16.0
+min = 1.0
+max = 96.0
+step = 1.0
+
+# ---- SHaRC (experimental radiance cache, approximated in the traced GI)
+
+[[options]]
+id = "sharc"
+name = "SHaRC radiance cache"
+description = "Reuse radiance from a world-space cache after the start bounce: shorter path tails, less multi-bounce noise."
+type = "bool"
+default = false
+
+[[options]]
+id = "sharc_cell_size"
+name = "Voxel size"
+description = "Edge length of each cache cell, in blocks. Smaller cells are sharper but warm more slowly."
+type = "float"
+default = 2.0
+min = 1.0
+max = 64.0
+step = 1.0
+
+[[options]]
+id = "sharc_update_coverage"
+name = "Update coverage"
+description = "Fraction of shaded paths that write to the cache."
+type = "float"
+default = 0.35
+min = 0.0
+max = 1.0
+step = 0.01
+
+[[options]]
+id = "sharc_temporal_blend"
+name = "Temporal blend"
+description = "How much of each cache read blends with history: lower is smoother, higher reacts faster."
+type = "float"
+default = 0.125
+min = 0.0
+max = 0.99
+step = 0.005
+
+[[options]]
+id = "sharc_start_bounce"
+name = "Start bounce"
+description = "First path bounce allowed to read the cache."
+type = "int"
+default = 2
+min = 1
+max = 6
+
+[[options]]
+id = "sharc_strength"
+name = "Cache strength"
+description = "How much cached radiance replaces the traced continuation."
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "sharc_max_distance"
+name = "Cache distance"
+description = "How far the cache serves, in blocks."
+type = "float"
+default = 96.0
+min = 4.0
+max = 256.0
+step = 4.0
+
+[[options]]
+id = "sharc_frame_lifetime"
+name = "Frame lifetime"
+description = "Frames before a cached entry is stale."
+type = "int"
+default = 120
+min = 1
+max = 240
+
+[[options]]
+id = "sharc_normal_threshold"
+name = "Normal threshold"
+description = "Minimum normal agreement for a cache hit."
+type = "float"
+default = 0.35
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "sharc_stable_frames"
+name = "Min samples"
+description = "Samples a cache cell needs before the tracer may use it."
+type = "int"
+default = 1
+min = 0
+max = 30

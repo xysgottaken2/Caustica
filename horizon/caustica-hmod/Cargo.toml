@@ -1,0 +1,15 @@
+[package]
+name = "caustica"
+version = "1.0.0"
+edition = "2024"
+description = "Horizon port of Caustica's client side: the procedural lightning scheduler behind the Caustica shader pack."
+license = "LGPL-3.0-or-later"
+
+[dependencies]
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+
+[package.metadata.horizon]
+sdk = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
